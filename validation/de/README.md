@@ -29,6 +29,26 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
 
 ## Results
 
+### 2026-11-28: phase 3 stages against DESeq2 1.50.2 on the 16 fixtures
+`cargo test -p qrnamap-core --test deseq_stages --test deseq_checks` (prints a per-fixture table).
+- Size factors within 1e-9 relative (in practice ~1e-15). The model-matrix columns, DESeq2's coefficient names and the factor
+  levels are identical on every fixture, including the interaction and numeric-covariate designs. baseMean and baseVar match
+  too.
+- IRLS, given DESeq2's final dispersions:
+  - β and SE (log2) within 3e-14, hat values within 3e-15;
+  - deviance (−2 log likelihood) within 1e-9, iteration counts identical on every gene (4,700 genes);
+  - every row DESeq2 sent to `optim` (7 + 2 + 5) is one the port flags as not converged, and no other row is flagged.
+- Gene-wise dispersions on every non-zero gene within 6e-8 relative (*A. fumigatus* with strain; the worst in every other
+  fixture is below 1e-10).
+- Line-search iteration counts differ on 10 genes above the floor, by one or two steps, without changing any convergence
+  decision.
+- Iteration counts also differ on about 330 genes at the 1e-8 floor. There the gradient is rounding noise in both
+  implementations (it multiplies differences of digamma near 1e8 by 1e16), and the count changes nothing.
+- Left out: the 5 replaced genes of the 7 vs 7 fixture (phase 5). No fixture had a gene whose μ-fit for the gene-wise step
+  needed `optim`, so that path (flagged, phase 4) is not exercised yet.
+- R checks: model-matrix column names and ordering for the hand-made interaction cases, byte-order levels and `make.names`
+  were confirmed with R 4.5.3 on the HPCC.
+
 ### 2026-11-28: phase 2 building blocks against R 4.5.3
 `cargo test -p qrnamap-core --test deseq_numeric --test deseq_loess`. Largest relative differences: `lgamma` and the
 upper normal tail 0 (bit-identical on the inputs), `dnbinom_mu` (log) 2e-16, `digamma` 2e-14, `trigamma` 1e-14, `qf`
