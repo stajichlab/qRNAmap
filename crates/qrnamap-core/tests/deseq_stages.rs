@@ -3,9 +3,9 @@
 //! matrix, baseMean and baseVar, the IRLS fit (given DESeq2's final dispersions) and its abandonment rules, and the
 //! gene-wise dispersions. Tolerances are the design's (docs/superpowers/specs/2026-11-27-deseq2-rust-design.md).
 //!
-//! Genes left out, each counted in the output: rows DESeq2 refit with `optim` (phase 4); genes whose counts DESeq2
+//! Genes left out, each counted in the output: rows DESeq2 refit with `optim` (compared in `deseq_results.rs`); genes whose counts DESeq2
 //! replaced as Cook's outliers (phase 5); and, for the gene-wise dispersions, genes whose GLM for μ did not converge
-//! (DESeq2 refits those with `optim` too).
+//! (refit by the `optim` fallback, so μ can differ slightly).
 
 use qrnamap_core::deseq::dispersion::gene_wise_dispersions;
 use qrnamap_core::deseq::glm::{fit_nbinom_glms, MAXIT};

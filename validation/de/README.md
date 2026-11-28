@@ -29,6 +29,24 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
 
 ## Results
 
+### 2026-11-28: phase 4, full results against DESeq2 1.50.2 on the 16 fixtures
+`cargo test -p qrnamap-core --test deseq_results -- --nocapture` (prints a per-fixture table).
+- 14 fixtures give results: every padj < 0.05 call agrees with DESeq2 (no discordant gene). The NA patterns of pvalue
+  and padj, the Cook's-flagged genes (18 in *A. fumigatus*, 1 in pasilla, through the two-group exception), the
+  rejections at all 50 filter levels and the chosen θ are identical.
+- Trend coefficients, varLogDispEsts, dispPriorVar (6 fixtures by the m − p <= 3 histogram path, 8 by trigamma),
+  dispFit, dispMAP and final dispersions: within 5e-7 relative, below 1e-11 on 12 fixtures.
+- β, log2 fold change and stat within 1e-6 · max(1, SE); p-values within 4e-7 on the −log10 scale.
+- The two fixtures the port must refuse stop with their messages: the failed parametric trend (`sim_trend_fails`) and
+  the 7 vs 7 design where DESeq2 replaces outliers (phase 5).
+- The 14 rows DESeq2 refits with `optim` (*A. fumigatus* 7 and 2, pasilla 5) are fit by the port's bounded
+  quasi-Newton fallback. They differ from DESeq2 by up to 5e-3 · max(1, SE) (a documented divergence, not counted).
+  On DESeq2's own objective the port's estimate is equal or better on every one of them (by up to 5e-9). R's L-BFGS-B
+  with its finite-difference gradient stops a little short on these nearly flat likelihoods, so the gap is R's. None of
+  these rows changes a call.
+- The fixtures' `filter.tsv` has NA in its lowess column (the dumper read the wrong metadata key, now fixed). The
+  filter curve itself was checked against R in phase 2 on the same rejection counts.
+
 ### 2026-11-28: phase 3 stages against DESeq2 1.50.2 on the 16 fixtures
 `cargo test -p qrnamap-core --test deseq_stages --test deseq_checks` (prints a per-fixture table).
 - Size factors within 1e-9 relative (in practice ~1e-15). The model-matrix columns, DESeq2's coefficient names and the factor

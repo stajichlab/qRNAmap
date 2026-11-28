@@ -38,6 +38,10 @@ pub struct ModelMatrix {
     pub coefficients: Vec<String>,
     /// The levels of each factor in the design, reference first.
     pub levels: Vec<(String, Vec<String>)>,
+    /// The design's variables in order of first appearance.
+    pub variables: Vec<String>,
+    /// Each factor's value per sample.
+    pub factor_values: Vec<(String, Vec<String>)>,
 }
 
 impl ModelMatrix {
@@ -184,7 +188,14 @@ pub fn model_matrix(design: &Design, vars: &[Variable], reference: Option<(&str,
         }
     }
     check_model_matrix(&x, &columns)?;
-    Ok(ModelMatrix { x, columns, coefficients, levels })
+    let factor_values = levels
+        .iter()
+        .map(|(name, _)| match &var(name).unwrap().values {
+            Values::Factor(f) => (name.clone(), f.clone()),
+            Values::Numeric(_) => unreachable!(),
+        })
+        .collect();
+    Ok(ModelMatrix { x, columns, coefficients, levels, variables: order.iter().map(|s| s.to_string()).collect(), factor_values })
 }
 
 /// Expand the formula into terms (sets of indices into `order`), dropping repeats, ordered by degree then appearance.

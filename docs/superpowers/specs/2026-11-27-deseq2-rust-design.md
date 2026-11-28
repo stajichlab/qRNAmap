@@ -164,7 +164,8 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
 1. How often does the parametric trend fail on fungal data? (PopSeq is DNA resequencing, so not usable here.) Phase 1
    (2026-11-27): it fitted on all 21 real-data runs (yeast, pasilla, *A. fumigatus*; `validation/de/README.md`). Check
    again on more fungal RNA-seq; if it fails often, port `locfit`'s method (a later design).
-2. Exact R `lbfgsb`: port it later if the fallback rows turn out to change calls.
+2. Exact R `lbfgsb`: port it later if the fallback rows turn out to change calls. Phase 4 (2026-11-28): on the 14
+   fallback rows of the fixtures the port's estimates reach an equal or better objective than R's and change no call.
 
 Settled: the m − p ≤ 3 prior is deterministic (`set.seed(2)`); counts are rounded once per gene half away from zero in
 both the CLI and the page (`qrnamap-core` counts.rs), so both engines see the same integers.
