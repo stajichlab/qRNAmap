@@ -190,7 +190,10 @@ async function toSamples() {
   // Suggested columns: the attributes that differ between the chosen runs; "condition" first when there is none.
   if (!state.columns.length) {
     const useful = usefulAttributes(runs, state.attrs);
-    const pick = useful.filter((k) => /treat|condition|genotype|time|temp|stress|medium|growth|strain|dose|replicate|batch|tissue|stage/i.test(k)).slice(0, 4);
+    // Design factors first, replicate and batch last.
+    const order = ['condition', 'treat', 'genotype', 'strain', 'time', 'temp', 'stress', 'medium', 'growth', 'dose', 'tissue', 'stage', 'batch', 'replicate'];
+    const rank = (k) => order.findIndex((w) => k.toLowerCase().includes(w));
+    const pick = useful.filter((k) => rank(k) >= 0).sort((a, b) => rank(a) - rank(b)).slice(0, 4);
     state.columns = (pick.length ? pick : ['condition']).map((k) => columnFrom(k, runs));
     if (new Set(runs.map((r) => r.study)).size > 1) state.columns.push(columnFrom('study', runs));
   }
