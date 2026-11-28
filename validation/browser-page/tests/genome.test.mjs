@@ -138,7 +138,8 @@ test('the menu lists the catalog, RefSeq first, and the search filters it', asyn
   const { page, errors } = await open(t);
   const groups = await page.$$eval('#genome-menu optgroup', (gs) => gs.map((g) => `${g.label}:${g.children.length}`));
   // The counts of the built-in catalog (refreshed monthly by catalog-refresh.yml), read from its source.
-  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes;
+  // A genome without a GFF3 at NCBI (no gene models) is not listed by the page.
+  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes.filter((g) => g.gff);
   const nRefSeq = builtin.filter((g) => g.source === 'RefSeq').length;
   assert.deepEqual(groups, [`NCBI RefSeq:${nRefSeq}`, `NCBI GenBank:${builtin.length - nRefSeq}`]);
   await page.fill('#genome-filter', 'cerevisiae');
@@ -159,7 +160,7 @@ test('the full NCBI list is fetched only when its box is ticked, and adds its ge
   await page.check('#genome-all');
   await page.waitForFunction((n) => document.querySelectorAll('#genome-menu option').length > n, before);
   assert.equal(fetched.length, 1);
-  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes;
+  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes.filter((g) => g.gff);
   const union = new Set([...builtin, ...all].map((g) => g.accession));
   assert.equal(await count(), union.size);
   assert.match(await page.textContent('#genome-count'), new RegExp(`^${union.size} genomes`));
