@@ -102,7 +102,7 @@ test('sample names are safe and unique; samples.tsv has the folder and the covar
   const tsv = sra.samplesTsv(runs, names, [{ name: 'condition', values: { SRR11625203: 'chitosan', SRR10662856: 'control\twith tab' } }], '/reads/rm');
   assert.equal(tsv, 'sample\tfastq1\tfastq2\tcondition\n' +
     'SRR11625203\t/reads/rm/SRR11625203_1.fastq.gz\t/reads/rm/SRR11625203_2.fastq.gz\tchitosan\n' +
-    'SRR10662856\t/reads/rm/SRR10662856.fastq.gz\t\tcontrol with tab\n');
+    'SRR10662856\t/reads/rm/SRR10662856.fastq.gz\t\tcontrol_with_tab\n');
   const meta = sra.metadataTsv(runs, { SAMN14755113: { treatment: 'chitosan' } });
   assert.match(meta.split('\n')[0], /\tbiosample_treatment\tfastq_urls\tfastq_md5$/);
 });

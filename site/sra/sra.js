@@ -225,6 +225,9 @@ export function usefulAttributes(runs, attrsBySample) {
 /** A sample name safe for the sheet: letters, digits, `_`, `.`, `-`. */
 export const safeName = (s) => String(s).trim().replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^_+|_+$/g, '') || 'sample';
 
+/** A covariate value the command-line sheet parser accepts (no spaces or other punctuation); empty stays empty. */
+export const safeValue = (s) => (String(s ?? '').trim() ? safeName(s) : '');
+
 /** Sample names for the runs: the run accession, the sample alias, or the sample title; made unique with _2, _3. */
 export function sampleNames(runs, how = 'run') {
   const used = new Map();
@@ -239,7 +242,8 @@ export function sampleNames(runs, how = 'run') {
 const tsvCell = (x) => String(x ?? '').replace(/[\t\r\n]+/g, ' ').trim();
 
 /**
- * samples.tsv of the command-line tool and the Analyze page: sample, fastq1, fastq2, then the covariate columns.
+ * samples.tsv of the command-line tool and the Analyze page: sample, fastq1, fastq2, then the covariate columns (values
+ * made safe for the sheet parser: `biological replicate 1` becomes `biological_replicate_1`).
  * `columns`: [{name, values: {run: value}}]. `prefix`: the folder of the reads ('' for bare file names).
  */
 export function samplesTsv(runs, names, columns = [], prefix = '') {
@@ -247,7 +251,7 @@ export function samplesTsv(runs, names, columns = [], prefix = '') {
   const head = ['sample', 'fastq1', 'fastq2', ...columns.map((c) => safeName(c.name))];
   const lines = runs.map((r, i) => {
     const f = localNames(r);
-    return [names[i], p + f.fastq1, f.fastq2 ? p + f.fastq2 : '', ...columns.map((c) => tsvCell(c.values[r.run]))].map(tsvCell).join('\t');
+    return [names[i], p + f.fastq1, f.fastq2 ? p + f.fastq2 : '', ...columns.map((c) => safeValue(c.values[r.run]))].map(tsvCell).join('\t');
   });
   return [head.join('\t'), ...lines].join('\n') + '\n';
 }

@@ -107,11 +107,11 @@ test('a form search lists the runs by study; a chosen study gets BioSample colum
   await page.fill('#reads-dir', '/bigdata/reads');
   const sheet = await page.textContent('#sheet-preview');
   assert.equal(sheet.split('\n')[0], 'sample\tfastq1\tfastq2\ttreatment\treplicate');
-  assert.equal(sheet.split('\n')[3], 'YB-1\t/bigdata/reads/SRR11625203_1.fastq.gz\t/bigdata/reads/SRR11625203_2.fastq.gz\tchitosan\trep 1');
+  assert.equal(sheet.split('\n')[3], 'YB-1\t/bigdata/reads/SRR11625203_1.fastq.gz\t/bigdata/reads/SRR11625203_2.fastq.gz\tchitosan\trep_1');
   assert.equal(await page.$eval('#sheet-check', (e) => e.hidden), true);
   // Edit a cell: the sheet follows.
   await page.fill('#sample-table tr:nth-child(2) input >> nth=0', 'mock');
-  assert.match(await page.textContent('#sheet-preview'), /\nYA-1\t\S+\t\S+\tmock\trep 1\n/);
+  assert.match(await page.textContent('#sheet-preview'), /\nYA-1\t\S+\t\S+\tmock\trep_1\n/);
   const [script] = await Promise.all([page.waitForEvent('download'), page.click('#dl-script')]);
   assert.equal(script.suggestedFilename(), 'download.sh');
   const text = readFileSync(await script.path(), 'utf8');

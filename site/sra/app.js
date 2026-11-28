@@ -6,7 +6,7 @@ import init, { validate_sheet } from '../pkg-web/qrnamap_wasm.js?v=__BUILD__';
 import {
   ENA_SEARCH, ENA_TAXON_SUGGEST, EUTILS, enaQuery, enaRunsQuery, enaSearchBody, ncbiTerm, parseTsv, runFromEna,
   runFromRunInfo, parseRunInfo, mates, biosampleAttributes, usefulAttributes, sampleNames, samplesTsv, metadataTsv, downloadScript,
-  byStudy, size,
+  byStudy, size, safeValue,
 } from './sra.js?v=__BUILD__';
 import { isTauri, pickDirectory, startDownload, downloadStatus, cancelDownload } from '../analyze/tauri-bridge.js?v=__BUILD__';
 
@@ -205,7 +205,7 @@ async function toSamples() {
 const chosenRuns = () => { const by = new Map(state.runs.map((r) => [r.run, r])); return state.chosen.map((id) => by.get(id)).filter(Boolean); };
 function columnFrom(key, runs) {
   const values = {};
-  for (const r of runs) values[r.run] = key === 'study' ? r.study : key === 'condition' ? '' : (state.attrs[r.sample] || {})[key] || '';
+  for (const r of runs) values[r.run] = safeValue(key === 'study' ? r.study : key === 'condition' ? '' : (state.attrs[r.sample] || {})[key]);
   return { name: key, values };
 }
 
