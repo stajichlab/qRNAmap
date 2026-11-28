@@ -1,7 +1,8 @@
 //! Phase 4 of the DESeq2 port: `deseq()` end to end against DESeq2 1.50.2 on every fixture (`tests/data/deseq/`),
 //! stage by stage with the design's tolerances (docs/superpowers/specs/2026-11-27-deseq2-rust-design.md):
+//! - baseMean (after any replacement): relative 1e-12;
 //! - trend coefficients, varLogDispEsts and dispPriorVar (and its path): relative 1e-6;
-//! - dispFit, dispMAP and the final dispersions: relative 1e-6; dispOutlier exactly;
+//! - dispGeneEst, dispFit, dispMAP and the final dispersions: relative 1e-6; dispOutlier exactly;
 //! - β (log2) |Δ| < 1e-3 · max(1, SE) and SE relative 1e-4 on every gene not refit by `optim`;
 //! - maxCooks relative 1e-6 with the same NA pattern; the Cook's cutoff and the Cook's-flagged set exactly;
 //! - log2 fold change, lfcSE and stat as β; p-values by −log10 p relative 1e-4 (where p > 1e-300);
@@ -154,6 +155,7 @@ fn deseq_matches_deseq2_on_every_fixture() {
         let gene_names = f.col("gene");
         let optim = f.flags("optimRow");
         let (disp_fit, disp_map, dispersion) = (f.nums("dispFit"), f.nums("dispMAP"), f.nums("dispersion"));
+        let (base_mean, disp_gene) = (f.nums("baseMean"), f.nums("dispGeneEst"));
         let disp_outlier = f.col("dispOutlier");
         let max_cooks = f.nums("maxCooks");
         let (lfc, lfc_se, stat, pv, padj) =
@@ -167,6 +169,9 @@ fn deseq_matches_deseq2_on_every_fixture() {
         let mut optim_gain = 0.0f64;
         for i in 0..gene_names.len() {
             let g = &gene_names[i];
+            if r.optim_row_first_fit[i] && !optim[i] {
+                eprintln!("{}: {g}: first fit by the fallback (maxCooks R {} Rust {})", f.name, max_cooks[i], r.max_cooks[i]);
+            }
             if r.optim_row[i] != optim[i] {
                 fail.push(format!("{g}: optim row R {} Rust {}", optim[i], r.optim_row[i]));
             }
@@ -182,7 +187,10 @@ fn deseq_matches_deseq2_on_every_fixture() {
                     fail.push(format!("{g}: the fallback's objective {fg} is worse than R's optim {fw}"));
                 }
             }
-            for (got, want, what) in [(r.disp_fit[i], disp_fit[i], "dispFit"), (r.disp_map[i], disp_map[i], "dispMAP"), (r.dispersion[i], dispersion[i], "dispersion")] {
+            if rel(r.base_mean[i], base_mean[i]) > 1e-12 {
+                fail.push(format!("{g}: baseMean R {} Rust {}", base_mean[i], r.base_mean[i]));
+            }
+            for (got, want, what) in [(r.disp_gene_est[i], disp_gene[i], "dispGeneEst"), (r.disp_fit[i], disp_fit[i], "dispFit"), (r.disp_map[i], disp_map[i], "dispMAP"), (r.dispersion[i], dispersion[i], "dispersion")] {
                 let e = rel(got, want);
                 if got.is_nan() != want.is_nan() || e > 1e-6 {
                     fail.push(format!("{g}: {what} R {want} Rust {got}"));
@@ -222,7 +230,7 @@ fn deseq_matches_deseq2_on_every_fixture() {
                     fail.push(format!("{g}: SE of {what} R {sew} Rust {se}"));
                 }
             }
-            if !optim[i] && (max_cooks[i].is_nan() != r.max_cooks[i].is_nan() || rel(r.max_cooks[i], max_cooks[i]) > 1e-6) {
+            if !optim[i] && !r.optim_row_first_fit[i] && (max_cooks[i].is_nan() != r.max_cooks[i].is_nan() || rel(r.max_cooks[i], max_cooks[i]) > 1e-6) {
                 fail.push(format!("{g}: maxCooks R {} Rust {}", max_cooks[i], r.max_cooks[i]));
             }
             flagged_r += r.cooks_flagged[i] as usize;

@@ -1,0 +1,4 @@
+design	~ condition
+contrast	condition,snf2,wt
+ref	wt
+purpose	8 vs 3 with planted outliers: WT x20 in YHR074W,YBL067C,YOR047C,YML058W; snf2 x20 in YPR125W; a lone WT count of 500 in YJL176C (all zero after replacement)

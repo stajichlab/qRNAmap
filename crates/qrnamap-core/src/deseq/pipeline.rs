@@ -48,6 +48,9 @@ pub struct DeseqResult {
     pub beta_conv: Vec<bool>,
     /// Rows refit by the quasi-Newton fallback (DESeq2's `optim`): their estimates are a documented divergence.
     pub optim_row: Vec<bool>,
+    /// Rows of the first fit refit by the fallback. Differs from `optim_row` only for refit genes; the Cook's
+    /// distances (and so maxCooks) come from the first fit.
+    pub optim_row_first_fit: Vec<bool>,
     /// −2 × log likelihood.
     pub deviance: Vec<f64>,
     pub hat: Mat,
@@ -148,6 +151,8 @@ pub fn deseq(counts: &Mat, mm: &ModelMatrix, contrast: &Contrast) -> Result<Dese
     g.disp_gene_est = gw.disp.clone();
     g.disp_gene_iter = gw.iter.clone();
     g.store(&nz, &gnz, &gw_iter_rows(&gw.iter, &nz), &fit_nz, &mg, true);
+
+    let optim_row_first_fit = g.optim_row.clone();
 
     // Cook's distances (original counts).
     let norm = normalized(counts, &sf);
@@ -343,6 +348,7 @@ pub fn deseq(counts: &Mat, mm: &ModelMatrix, contrast: &Contrast) -> Result<Dese
         beta_iter: g.beta_iter,
         beta_conv: g.beta_conv,
         optim_row: g.optim_row,
+        optim_row_first_fit,
         deviance: g.deviance,
         hat: g.hat,
         cooks,

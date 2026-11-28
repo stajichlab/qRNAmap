@@ -12,6 +12,7 @@ fixtures	yeast_2v5	7	2	parametric	trigamma	308	19	0	3	0	0	0	12	0.097945931619401
 fixtures	yeast_3level	9	3	parametric	trigamma	310	14	3	1	0	0	0	18	0.10055957867017774	76
 fixtures	yeast_3v3	6	2	parametric	trigamma	308	11	0	8	0	0	0	23	0.11034985422740524	96
 fixtures	yeast_7v7_outliers	14	2	parametric	trigamma	312	19	2	4	0	0	5	0	0.060897435897435896	135
+fixtures	yeast_8v3_replace	11	2	parametric	trigamma	314	8	3	3	0	1	6	12	0.063213310802027814	124
 fixtures	yeast_batch_3v3	6	3	parametric	simulation	308	17	0	5	0	0	0	23	0.12824012721971906	61
 fixtures	yeast_null_3v3	6	2	parametric	trigamma	308	21	2	10	0	0	0	0	0.068181818181818177	0
 fixtures	yeast_numeric_3v3	6	3	parametric	simulation	308	18	1	3	0	0	0	34	0.16761197985687781	63

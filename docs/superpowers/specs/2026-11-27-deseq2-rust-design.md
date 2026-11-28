@@ -111,7 +111,10 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
 - Page (`site/analyze/results.js`): free-text design formula (validated by `Design::parse`, default `~ <factor>`),
   contrasts on factors only, with a note for designs with interactions that the contrast is the effect at the other
   factors' reference levels; the volcano and table handle NA; the label says "DESeq2 method (Rust port of DESeq2 1.50.2
-  defaults)" with the notes and divergences. `de-stats.js` is removed once the port is in.
+  defaults)" with the notes and divergences. Decision (owner, 2026-11-28): `de-stats.js` stays as a second, faster
+  method; the page and the desktop app let the user choose between "DESeq2 method (Rust port)" and "quick screen
+  (moderated t on log2)", and every result names the method that made it. The default is chosen after the phase 6
+  timings.
 - Desktop app: nothing extra.
 - CLI: `qrnamap de --engine r|rust` (default `r`); `--engine rust` with `--shrink` is an error; the Rust engine writes
   `results.csv` and `normalized.csv`, no VST file, `versions.txt` with `engine: rust`.
