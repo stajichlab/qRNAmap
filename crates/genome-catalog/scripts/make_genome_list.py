@@ -1,10 +1,12 @@
 """Make crates/genome-catalog/data/genomes.json: the menu of reference genomes (schema_version 1).
 
-The genomes are chosen by hand (ACCESSIONS below). Everything else comes from the NCBI RefSeq fungi assembly table
+The genomes are chosen by hand (ACCESSIONS below), plus every RefSeq Chromosome or Complete Genome assembly, plus every
+annotated assembly (RefSeq or GenBank) of the genera in GENERA. Everything else comes from the NCBI RefSeq fungi assembly table
 (https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summary.txt) and from HEAD requests to the two files of each
 genome (the FASTA and the GFF3), which give the file sizes the page checks after each download.
 
     python3 make_genome_list.py [--out ../data/genomes.json] [--summary assembly_summary.txt]
+    python3 make_genome_list.py --all --workers 4      # the full list, data/genomes-all.json (about 6,000 genomes)
 
 A genome is kept only if it is the latest version, has an annotation (an annotation provider and a gene count) and is not
 larger than --max-size. Anything else is reported and the script stops with an error, so the list is never silently
@@ -24,6 +26,9 @@ SUMMARY_URL = "https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summar
 GENBANK_SUMMARY_URL = "https://ftp.ncbi.nlm.nih.gov/genomes/genbank/fungi/assembly_summary.txt"
 SCHEMA_VERSION = 1
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "data" / "genomes.json"
+DEFAULT_ALL_OUT = Path(__file__).resolve().parent.parent / "data" / "genomes-all.json"
+# --all: a run with thousands of genomes drops the few whose files fail a check (reported), unless more than this share fail.
+ALL_MAX_FAILED_SHARE = 0.02
 ORIGIN ="https://qmutfind.fungalgenomes.org"
 
 # Chosen by hand: model fungi, pathogens and plant pathogens that people run mutation analysis on. Each is a RefSeq
@@ -87,6 +92,29 @@ GENBANK_ACCESSIONS = [
     "GCA_000150145.1",  # Aspergillus fumigatus A1163
     "GCA_051225625.1",  # Aspergillus fumigatus CEA10 (no GFF3 at NCBI)
 ]
+
+
+# Whole genera: every latest, annotated assembly of these genera up to the size limit, from RefSeq or GenBank (a GenBank
+# assembly only when RefSeq has no copy of it). Each has a GFF3 at NCBI, so the page has gene models for it.
+GENERA = [
+    "Rhodotorula",
+]
+
+
+def select_genus_accessions(refseq_rows, genbank_rows, genera, max_size):
+    """Every latest, annotated assembly of `genera` (None: of every genus) up to max_size: RefSeq ones, and GenBank ones
+    that RefSeq has no copy of."""
+    in_refseq = {r.get("gbrs_paired_asm") for r in refseq_rows.values()}
+    chosen = []
+    for rows in (refseq_rows, genbank_rows):
+        for accession, r in rows.items():
+            if genera is not None and r["organism_name"].split(" ", 1)[0] not in genera:
+                continue
+            if accession.startswith("GCA_") and accession in in_refseq:
+                continue
+            if not check_entry(make_entry(r), max_size):
+                chosen.append(accession)
+    return sorted(chosen)
 
 
 def select_accessions(rows, max_size, named=()):
@@ -205,12 +233,28 @@ def add_file_sizes(entry):
     return problems
 
 
+def write_document(path, document, one_line_per_genome=False):
+    """Write the menu. one_line_per_genome: each genome on one line, so that a monthly refresh is a small, readable diff."""
+    with open(path, "w") as handle:
+        if not one_line_per_genome:
+            json.dump(document, handle, indent=1)
+        else:
+            head = {k: v for k, v in document.items() if k != "genomes"}
+            handle.write(json.dumps(head, indent=1)[:-2] + ',\n "genomes": [\n')
+            handle.write(",\n".join(json.dumps(g, separators=(",", ":")) for g in document["genomes"]))
+            handle.write("\n ]\n}")
+        handle.write("\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Make the genome menu of the site.")
-    ap.add_argument("--out", default=str(DEFAULT_OUT), help="output JSON (default: crates/genome-catalog/data/genomes.json)")
+    ap.add_argument("--out", help="output JSON (default: crates/genome-catalog/data/genomes.json, or genomes-all.json with --all)")
     ap.add_argument("--summary", help="a saved assembly_summary.txt (default: download it)")
     ap.add_argument("--genbank-summary", help="a saved GenBank assembly_summary.txt (default: download it)")
     ap.add_argument("--max-size", type=int, default=70_000_000, help="largest genome in bases (default 70 Mb)")
+    ap.add_argument("--all", action="store_true", help="every latest, annotated fungal genome at NCBI (RefSeq, and GenBank "
+                    "without a RefSeq copy), written one genome per line to data/genomes-all.json: the page's full list")
+    ap.add_argument("--workers", type=int, default=3, help="parallel HEAD requests (default 3)")
     args = ap.parse_args(argv)
     if args.summary:
         text = open(args.summary).read()
@@ -223,37 +267,53 @@ def main(argv=None):
     else:
         with urllib.request.urlopen(GENBANK_SUMMARY_URL, timeout=600) as response:
             genbank_text = response.read().decode()
-    rows.update({a: r for a, r in parse_summary(genbank_text).items() if a in GENBANK_ACCESSIONS})
+    genbank_rows = parse_summary(genbank_text)
+    genus_accessions = select_genus_accessions(rows, genbank_rows, None if args.all else GENERA, args.max_size)
+    rows.update({a: r for a, r in genbank_rows.items() if a in GENBANK_ACCESSIONS or a in genus_accessions})
     entries, failures = [], []
-    for accession in select_accessions({a: r for a, r in rows.items() if a.startswith("GCF_")}, args.max_size, ACCESSIONS) + GENBANK_ACCESSIONS:
+    if args.all:
+        refseq = [a for a in genus_accessions if a.startswith("GCF_")]
+        genbank = [a for a in genus_accessions if a.startswith("GCA_")]
+    else:
+        refseq = select_accessions({a: r for a, r in rows.items() if a.startswith("GCF_")}, args.max_size, ACCESSIONS + [a for a in genus_accessions if a.startswith("GCF_")])
+        genbank = [a for a in dict.fromkeys(GENBANK_ACCESSIONS + genus_accessions) if a.startswith("GCA_")]
+    for accession in refseq + genbank:
         if accession not in rows:
             failures.append(f"{accession}: not in the NCBI fungi tables")
             continue
         entry = make_entry(rows[accession])
-        problems = check_entry(entry, args.max_size, need_annotation=entry["source"] == "RefSeq")
+        problems = check_entry(entry, args.max_size, need_annotation=entry["source"] == "RefSeq" or accession in genus_accessions)
         if problems:
             failures.append(f"{accession} {entry['label']}: " + "; ".join(problems))
         else:
             entries.append(entry)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+        checked = []
         for entry, problems in zip(entries, pool.map(add_file_sizes, entries)):
             if problems:
                 failures.append(f"{entry['accession']} {entry['label']}: " + "; ".join(problems))
-    if failures:
+            else:
+                checked.append(entry)
+    if failures and args.all and len(failures) <= ALL_MAX_FAILED_SHARE * (len(checked) + len(failures)):
+        print(f"left out {len(failures)} genomes:\n  " + "\n  ".join(failures), file=sys.stderr)
+        entries = checked
+    elif failures:
         print("PROBLEMS:\n  " + "\n  ".join(failures), file=sys.stderr)
         return 1
     entries.sort(key=lambda e: e["label"].lower())
     document = {
         "schema_version": SCHEMA_VERSION,
-        "source": "NCBI RefSeq fungi assembly table (" + SUMMARY_URL + "), GenBank table for " + ", ".join(GENBANK_ACCESSIONS) + ", and HEAD requests to the files",
+        "source": ("NCBI RefSeq fungi assembly table (" + SUMMARY_URL + ") and GenBank table (" + GENBANK_SUMMARY_URL + "): every latest, "
+                   "annotated assembly (GenBank ones without a RefSeq copy), and HEAD requests to the files") if args.all else
+                  ("NCBI RefSeq fungi assembly table (" + SUMMARY_URL + "), GenBank table (" + GENBANK_SUMMARY_URL + ") for "
+                   + ", ".join(GENBANK_ACCESSIONS) + " and the annotated assemblies of " + ", ".join(GENERA) + ", and HEAD requests to the files"),
         "generated": datetime.date.today().isoformat(),
         "max_genome_size": args.max_size,
         "genomes": entries,
     }
-    with open(args.out, "w") as handle:
-        json.dump(document, handle, indent=1)
-        handle.write("\n")
-    print(f"wrote {len(entries)} genomes to {args.out}", file=sys.stderr)
+    out = args.out or str(DEFAULT_ALL_OUT if args.all else DEFAULT_OUT)
+    write_document(out, document, one_line_per_genome=args.all)
+    print(f"wrote {len(entries)} genomes to {out}", file=sys.stderr)
     return 0
 
 

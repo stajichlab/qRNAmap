@@ -187,3 +187,56 @@ def test_the_document_has_schema_version_1_as_its_first_key_and_the_default_outp
     assert document["schema_version"] == 1
     assert sorted(g["accession"] for g in document["genomes"]) == ["GCA_000150145.1", "GCF_000002655.1"]
     assert m.DEFAULT_OUT.parts[-3:] == ("genome-catalog", "data", "genomes.json")
+
+
+def test_a_genus_takes_its_annotated_refseq_and_genbank_assemblies_but_not_a_genbank_copy_of_a_refseq_one():
+    import make_genome_list as m
+    def row(acc, organism, provider="JGI", genes="7000", paired="na", status="latest", size="20000000"):
+        return {"assembly_accession": acc, "organism_name": organism, "infraspecific_name": "strain=X", "ftp_path":
+                f"https://ftp.ncbi.nlm.nih.gov/genomes/all/x/{acc}_A", "assembly_level": "Contig", "version_status": status,
+                "asm_name": "A", "seq_rel_date": "2026-01-01", "genome_size": size, "total_gene_count": genes,
+                "protein_coding_gene_count": genes, "annotation_provider": provider, "annotation_name": "na",
+                "annotation_date": "na", "gbrs_paired_asm": paired}
+    refseq = {"GCF_1.1": row("GCF_1.1", "Rhodotorula graminis", paired="GCA_1.1")}
+    genbank = {
+        "GCA_1.1": row("GCA_1.1", "Rhodotorula graminis", paired="GCF_1.1"),   # the GenBank copy of the RefSeq one
+        "GCA_2.1": row("GCA_2.1", "Rhodotorula toruloides"),                   # annotated, GenBank only
+        "GCA_3.1": row("GCA_3.1", "Rhodotorula mucilaginosa", provider="na", genes=""),  # no annotation
+        "GCA_4.1": row("GCA_4.1", "Rhodotorula sp. JG-1b", status="replaced"),  # not the latest
+        "GCA_5.1": row("GCA_5.1", "Candida albicans"),                          # another genus
+    }
+    assert m.select_genus_accessions(refseq, genbank, ["Rhodotorula"], 70_000_000) == ["GCA_2.1", "GCF_1.1"]
+
+
+def test_all_mode_takes_every_annotated_genome_drops_a_few_failures_and_writes_one_genome_per_line(tmp_path, monkeypatch):
+    import json
+
+    import make_genome_list as m
+
+    summary = tmp_path / "refseq.txt"
+    summary.write_text(table(row()))
+    genbank = tmp_path / "genbank.txt"
+    genbank.write_text(table(*[row(accession=f"GCA_0000000{i:02d}.1") for i in range(60)], row(accession="GCA_999999999.1", provider="na", genes="0")))
+    monkeypatch.setattr(m, "add_file_sizes", lambda entry: ["fasta: HTTP 404"] if entry["accession"] == "GCA_000000001.1" else [])
+    out = tmp_path / "genomes-all.json"
+
+    assert m.main(["--all", "--out", str(out), "--summary", str(summary), "--genbank-summary", str(genbank)]) == 0
+
+    text = out.read_text()
+    document = json.loads(text)
+    accessions = [g["accession"] for g in document["genomes"]]
+    assert len(accessions) == 60  # 1 RefSeq + 60 annotated GenBank, less the one that failed; the unannotated one is not taken
+    assert "GCA_000000001.1" not in accessions and "GCA_999999999.1" not in accessions
+    assert sum(line.startswith('{"accession":') for line in text.splitlines()) == 60
+    assert m.DEFAULT_ALL_OUT.name == "genomes-all.json"
+
+
+def test_all_mode_fails_when_many_genomes_fail(tmp_path, monkeypatch):
+    import make_genome_list as m
+
+    summary = tmp_path / "refseq.txt"
+    summary.write_text(table(row()))
+    genbank = tmp_path / "genbank.txt"
+    genbank.write_text(table(row(accession="GCA_000000001.1")))
+    monkeypatch.setattr(m, "add_file_sizes", lambda entry: ["fasta: HTTP 404"])
+    assert m.main(["--all", "--out", str(tmp_path / "x.json"), "--summary", str(summary), "--genbank-summary", str(genbank)]) == 1

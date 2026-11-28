@@ -171,9 +171,49 @@ export async function createGenomeStep({ $, shell }) {
     showError(`The genome catalog could not be loaded (${error?.message || error}). Upload a FASTA and a GFF3 instead.`);
   }
   // NCBI RefSeq first, then GenBank; by label in each group.
-  entries.sort((a, b) => (a.source === 'RefSeq' ? 0 : 1) - (b.source === 'RefSeq' ? 0 : 1) || a.label.localeCompare(b.label));
-  $('genome-count').textContent = `${entries.length} genomes with gene models (${entries.filter((e) => e.source === 'RefSeq').length} NCBI RefSeq, ` +
-    `${entries.filter((e) => e.source !== 'RefSeq').length} GenBank). The page downloads the files from NCBI.`;
+  const sortEntries = () => entries.sort((a, b) => (a.source === 'RefSeq' ? 0 : 1) - (b.source === 'RefSeq' ? 0 : 1) || a.label.localeCompare(b.label));
+  sortEntries();
+  const showCount = () => {
+    const shown = $('genome-all').checked ? entries : entries.filter((e) => !e.fullList);
+    $('genome-count').textContent = `${shown.length} genomes with gene models (${shown.filter((e) => e.source === 'RefSeq').length} NCBI RefSeq, ` +
+      `${shown.filter((e) => e.source !== 'RefSeq').length} GenBank). The page downloads the files from NCBI.`;
+  };
+  showCount();
+
+  // The full list (genomes-all.json: every annotated fungal genome at NCBI, refreshed monthly) is fetched only when it is
+  // asked for: the box below the count, a saved genome or a test set that is not in the built-in catalog.
+  let fullList = null;
+  function loadFullList() {
+    fullList ??= fetch('./genomes-all.json?v=__BUILD__').then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }).then((doc) => {
+      const have = new Set(entries.map((e) => e.accession));
+      for (const e of doc.genomes || []) if (!have.has(e.accession)) entries.push({ ...e, fullList: true });
+      sortEntries();
+      return doc;
+    }).catch((error) => { fullList = null; throw error; });
+    return fullList;
+  }
+  async function findEntry(accession) {
+    let entry = entries.find((x) => x.accession === accession);
+    if (!entry) {
+      await loadFullList();
+      entry = entries.find((x) => x.accession === accession);
+      if (entry) { $('genome-all').checked = true; showCount(); }
+    }
+    return entry;
+  }
+  $('genome-all').addEventListener('change', async () => {
+    if ($('genome-all').checked) {
+      try { await loadFullList(); } catch (error) {
+        $('genome-all').checked = false;
+        showError(`The full genome list could not be loaded (${error?.message || error}). The built-in catalog is still listed.`);
+      }
+    }
+    showCount();
+    fillMenu();
+  });
 
   function fillMenu() {
     const filter = $('genome-filter').value.trim().toLowerCase();
@@ -183,7 +223,9 @@ export async function createGenomeStep({ $, shell }) {
     for (const source of ['RefSeq', 'GenBank']) {
       const group = document.createElement('optgroup');
       group.label = `NCBI ${source}`;
+      const all = $('genome-all').checked;
       for (const e of entries) {
+        if (e.fullList && !all) continue;
         if ((e.source === 'RefSeq') !== (source === 'RefSeq')) continue;
         if (filter && !`${e.label} ${e.organism} ${e.accession}`.toLowerCase().includes(filter)) continue;
         group.appendChild(new Option(`${e.label} | ${e.accession} | ${(e.genome_size / 1e6).toFixed(1)} Mb | ${fmt(e.genes)} genes`, e.accession));
@@ -200,6 +242,8 @@ export async function createGenomeStep({ $, shell }) {
     const download = e.fasta.bytes + (e.gff?.bytes || 0);
     let text = `${e.label} (${e.accession}, ${e.source}, ${e.level}): ${fmt(e.genome_size)} bases, ${fmt(e.genes)} genes. ` +
       `Download about ${mb(download)} from NCBI.`;
+    text += prebuiltAccessions.has(e.accession) ? ' A pre-built index is ready for it (no index build in this browser).'
+      : ' Its index is built in this browser after the download.';
     if (e.genome_size > LIMIT_BASES) text += ` This genome is larger than the page limit (${fmt(LIMIT_BASES)} bases).`;
     else if (e.genome_size > 50e6) text += ' In the measurements, the index of the three largest catalog genomes (63 to 67 Mb) took 48 to 120 s.';
     $('genome-info').textContent = text;
@@ -223,7 +267,8 @@ export async function createGenomeStep({ $, shell }) {
     // A stored value can be damaged or come from another version of the page: use it only when every field is a string.
     const saved = raw && typeof raw === 'object' && ((raw.source === 'catalog' && text(raw.accession) && text(raw.label))
       || (raw.source === 'upload' && text(raw.fasta) && text(raw.gff))) ? raw : null;
-    if (saved?.source === 'catalog' && entries.some((e) => e.accession === saved.accession)) {
+    if (saved?.source === 'catalog' && await findEntry(saved.accession).catch(() => null)) {
+      fillMenu();
       $('genome-menu').value = saved.accession;
       describe();
       note(`Last genome: ${saved.label} (${saved.accession}). Press the button to build its index again.`);
@@ -491,7 +536,7 @@ export async function createGenomeStep({ $, shell }) {
   });
 
   async function loadCatalogAccession(accession) {
-    const entry = entries.find((x) => x.accession === accession);
+    const entry = await findEntry(accession);
     if (!entry) throw new Error(`Genome accession ${accession} not in catalog`);
     const radio = document.querySelector('input[name="genome-source"][value="catalog"]');
     if (radio) radio.checked = true;

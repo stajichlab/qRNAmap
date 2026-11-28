@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
- "source": "NCBI RefSeq fungi assembly table (https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summary.txt), GenBank table for GCA_000150145.1, GCA_051225625.1, and HEAD requests to the files",
- "generated": "2026-11-12",
+ "source": "NCBI RefSeq fungi assembly table (https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summary.txt), GenBank table (https://ftp.ncbi.nlm.nih.gov/genomes/genbank/fungi/assembly_summary.txt) for GCA_000150145.1, GCA_051225625.1 and the annotated assemblies of Rhodotorula, and HEAD requests to the files",
+ "generated": "2026-11-28",
  "max_genome_size": 70000000,
  "genomes": [
   {
@@ -2276,6 +2276,31 @@
    }
   },
   {
+   "accession": "GCF_900149145.1",
+   "source": "RefSeq",
+   "label": "Malassezia sympodialis ATCC 42132",
+   "organism": "Malassezia sympodialis ATCC 42132",
+   "strain": "ATCC 42132",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "Msy_ATCC_42132_Feb2016",
+   "released": "2017-01-09",
+   "genome_size": 7747459,
+   "genes": 4662,
+   "protein_coding_genes": 4491,
+   "annotation": "SCIENCE FOR LIFE LABORATORY GCF_900149145.1-RS_2026_11 2026-11-17",
+   "fasta": {
+    "name": "GCF_900149145.1_Msy_ATCC_42132_Feb2016_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/900/149/145/GCF_900149145.1_Msy_ATCC_42132_Feb2016/GCF_900149145.1_Msy_ATCC_42132_Feb2016_genomic.fna.gz",
+    "bytes": 2457163
+   },
+   "gff": {
+    "name": "GCF_900149145.1_Msy_ATCC_42132_Feb2016_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/900/149/145/GCF_900149145.1_Msy_ATCC_42132_Feb2016/GCF_900149145.1_Msy_ATCC_42132_Feb2016_genomic.gff.gz",
+    "bytes": 750133
+   }
+  },
+  {
    "accession": "GCF_029542925.1",
    "source": "RefSeq",
    "label": "Malassezia vespertilionis CBS 15041",
@@ -3026,6 +3051,1231 @@
    }
   },
   {
+   "accession": "GCA_050403085.1",
+   "source": "GenBank",
+   "label": "Rhodotorula araucariae JCM3770",
+   "organism": "Rhodotorula araucariae",
+   "strain": "JCM3770",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_araucariae_JCM3770v1",
+   "released": "2024-05-01",
+   "genome_size": 19688143,
+   "genes": 7479,
+   "protein_coding_genes": 7479,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403085.1_Rt_araucariae_JCM3770v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/085/GCA_050403085.1_Rt_araucariae_JCM3770v1/GCA_050403085.1_Rt_araucariae_JCM3770v1_genomic.fna.gz",
+    "bytes": 6322273
+   },
+   "gff": {
+    "name": "GCA_050403085.1_Rt_araucariae_JCM3770v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/085/GCA_050403085.1_Rt_araucariae_JCM3770v1/GCA_050403085.1_Rt_araucariae_JCM3770v1_genomic.gff.gz",
+    "bytes": 1012779
+   }
+  },
+  {
+   "accession": "GCA_920104245.2",
+   "source": "GenBank",
+   "label": "Rhodotorula babjevae CBS 7808",
+   "organism": "Rhodotorula babjevae",
+   "strain": "CBS 7808",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Hybrid genome assembly and annotation",
+   "released": "2023-08-05",
+   "genome_size": 21862387,
+   "genes": 7591,
+   "protein_coding_genes": 0,
+   "annotation": "Swedish University of Agricultural Sciences Annotation submitted by Swedish University of Agricultural Sciences 2023-08-05",
+   "fasta": {
+    "name": "GCA_920104245.2_Hybrid_genome_assembly_and_annotation_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/104/245/GCA_920104245.2_Hybrid_genome_assembly_and_annotation/GCA_920104245.2_Hybrid_genome_assembly_and_annotation_genomic.fna.gz",
+    "bytes": 6687003
+   },
+   "gff": {
+    "name": "GCA_920104245.2_Hybrid_genome_assembly_and_annotation_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/104/245/GCA_920104245.2_Hybrid_genome_assembly_and_annotation/GCA_920104245.2_Hybrid_genome_assembly_and_annotation_genomic.gff.gz",
+    "bytes": 762159
+   }
+  },
+  {
+   "accession": "GCA_920103735.2",
+   "source": "GenBank",
+   "label": "Rhodotorula babjevae DBVPG 8058",
+   "organism": "Rhodotorula babjevae",
+   "strain": "DBVPG 8058",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Hybrid genome assembly and annotation -DBVPG 8058",
+   "released": "2023-08-05",
+   "genome_size": 21522072,
+   "genes": 7481,
+   "protein_coding_genes": 0,
+   "annotation": "Swedish University of Agricultural Sciences Annotation submitted by Swedish University of Agricultural Sciences 2023-08-05",
+   "fasta": {
+    "name": "GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/103/735/GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058/GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058_genomic.fna.gz",
+    "bytes": 6620674
+   },
+   "gff": {
+    "name": "GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/103/735/GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058/GCA_920103735.2_Hybrid_genome_assembly_and_annotation_-DBVPG_8058_genomic.gff.gz",
+    "bytes": 744877
+   }
+  },
+  {
+   "accession": "GCA_062050975.1",
+   "source": "GenBank",
+   "label": "Rhodotorula babjevae EXF-10630",
+   "organism": "Rhodotorula babjevae",
+   "strain": "EXF-10630",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM62050975v1",
+   "released": "2026-10-20",
+   "genome_size": 20868846,
+   "genes": 7636,
+   "protein_coding_genes": 7636,
+   "annotation": "University of Ljubljana, Biotechnical Faculty Annotation submitted by University of Ljubljana, Biotechnical Faculty 2026-10-20",
+   "fasta": {
+    "name": "GCA_062050975.1_ASM62050975v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/975/GCA_062050975.1_ASM62050975v1/GCA_062050975.1_ASM62050975v1_genomic.fna.gz",
+    "bytes": 6528999
+   },
+   "gff": {
+    "name": "GCA_062050975.1_ASM62050975v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/975/GCA_062050975.1_ASM62050975v1/GCA_062050975.1_ASM62050975v1_genomic.gff.gz",
+    "bytes": 1572682
+   }
+  },
+  {
+   "accession": "GCA_050403105.1",
+   "source": "GenBank",
+   "label": "Rhodotorula babjevae JCM9279",
+   "organism": "Rhodotorula babjevae",
+   "strain": "JCM9279",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_babjevae_JCM9279v1",
+   "released": "2024-05-01",
+   "genome_size": 21042041,
+   "genes": 7737,
+   "protein_coding_genes": 7737,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403105.1_Rt_babjevae_JCM9279v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/105/GCA_050403105.1_Rt_babjevae_JCM9279v1/GCA_050403105.1_Rt_babjevae_JCM9279v1_genomic.fna.gz",
+    "bytes": 6606512
+   },
+   "gff": {
+    "name": "GCA_050403105.1_Rt_babjevae_JCM9279v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/105/GCA_050403105.1_Rt_babjevae_JCM9279v1/GCA_050403105.1_Rt_babjevae_JCM9279v1_genomic.gff.gz",
+    "bytes": 996727
+   }
+  },
+  {
+   "accession": "GCA_062053389.1",
+   "source": "GenBank",
+   "label": "Rhodotorula babjevae NRRL Y-17696",
+   "organism": "Rhodotorula babjevae",
+   "strain": "NRRL Y-17696",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "ASM62053389v1",
+   "released": "2026-10-22",
+   "genome_size": 21722586,
+   "genes": 7699,
+   "protein_coding_genes": 7556,
+   "annotation": "DOE Joint Genome Institute Annotation submitted by DOE Joint Genome Institute 2026-10-22",
+   "fasta": {
+    "name": "GCA_062053389.1_ASM62053389v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/053/389/GCA_062053389.1_ASM62053389v1/GCA_062053389.1_ASM62053389v1_genomic.fna.gz",
+    "bytes": 6600345
+   },
+   "gff": {
+    "name": "GCA_062053389.1_ASM62053389v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/053/389/GCA_062053389.1_ASM62053389v1/GCA_062053389.1_ASM62053389v1_genomic.gff.gz",
+    "bytes": 1575585
+   }
+  },
+  {
+   "accession": "GCA_062050976.1",
+   "source": "GenBank",
+   "label": "Rhodotorula dairenensis EXF-13500",
+   "organism": "Rhodotorula dairenensis",
+   "strain": "EXF-13500",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM62050976v1",
+   "released": "2026-10-20",
+   "genome_size": 19331617,
+   "genes": 6982,
+   "protein_coding_genes": 6982,
+   "annotation": "University of Ljubljana, Biotechnical Faculty Annotation submitted by University of Ljubljana, Biotechnical Faculty 2026-10-20",
+   "fasta": {
+    "name": "GCA_062050976.1_ASM62050976v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/976/GCA_062050976.1_ASM62050976v1/GCA_062050976.1_ASM62050976v1_genomic.fna.gz",
+    "bytes": 6171669
+   },
+   "gff": {
+    "name": "GCA_062050976.1_ASM62050976v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/976/GCA_062050976.1_ASM62050976v1/GCA_062050976.1_ASM62050976v1_genomic.gff.gz",
+    "bytes": 1500423
+   }
+  },
+  {
+   "accession": "GCA_050403125.1",
+   "source": "GenBank",
+   "label": "Rhodotorula dairenensis JCM3774",
+   "organism": "Rhodotorula dairenensis",
+   "strain": "JCM3774",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_dairenensis_JCM3774v1",
+   "released": "2024-05-01",
+   "genome_size": 19455747,
+   "genes": 6884,
+   "protein_coding_genes": 6884,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403125.1_Rt_dairenensis_JCM3774v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/125/GCA_050403125.1_Rt_dairenensis_JCM3774v1/GCA_050403125.1_Rt_dairenensis_JCM3774v1_genomic.fna.gz",
+    "bytes": 6222632
+   },
+   "gff": {
+    "name": "GCA_050403125.1_Rt_dairenensis_JCM3774v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/125/GCA_050403125.1_Rt_dairenensis_JCM3774v1/GCA_050403125.1_Rt_dairenensis_JCM3774v1_genomic.gff.gz",
+    "bytes": 919407
+   }
+  },
+  {
+   "accession": "GCA_062050973.1",
+   "source": "GenBank",
+   "label": "Rhodotorula diobovata EXF-6843",
+   "organism": "Rhodotorula diobovata",
+   "strain": "EXF-6843",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM62050973v1",
+   "released": "2026-10-20",
+   "genome_size": 20842800,
+   "genes": 7717,
+   "protein_coding_genes": 7717,
+   "annotation": "University of Ljubljana, Biotechnical Faculty Annotation submitted by University of Ljubljana, Biotechnical Faculty 2026-10-20",
+   "fasta": {
+    "name": "GCA_062050973.1_ASM62050973v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/973/GCA_062050973.1_ASM62050973v1/GCA_062050973.1_ASM62050973v1_genomic.fna.gz",
+    "bytes": 6629829
+   },
+   "gff": {
+    "name": "GCA_062050973.1_ASM62050973v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/050/973/GCA_062050973.1_ASM62050973v1/GCA_062050973.1_ASM62050973v1_genomic.gff.gz",
+    "bytes": 1631428
+   }
+  },
+  {
+   "accession": "GCA_006352295.1",
+   "source": "GenBank",
+   "label": "Rhodotorula diobovata UCD-FST 08-225",
+   "organism": "Rhodotorula diobovata",
+   "strain": "UCD-FST 08-225",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "UMAN_Rdio_1.0",
+   "released": "2019-06-18",
+   "genome_size": 21142622,
+   "genes": 8150,
+   "protein_coding_genes": 7970,
+   "annotation": "University of Manitoba Annotation submitted by University of Manitoba 2019-06-18",
+   "fasta": {
+    "name": "GCA_006352295.1_UMAN_Rdio_1.0_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/006/352/295/GCA_006352295.1_UMAN_Rdio_1.0/GCA_006352295.1_UMAN_Rdio_1.0_genomic.fna.gz",
+    "bytes": 6721189
+   },
+   "gff": {
+    "name": "GCA_006352295.1_UMAN_Rdio_1.0_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/006/352/295/GCA_006352295.1_UMAN_Rdio_1.0/GCA_006352295.1_UMAN_Rdio_1.0_genomic.gff.gz",
+    "bytes": 2097720
+   }
+  },
+  {
+   "accession": "GCA_920103745.3",
+   "source": "GenBank",
+   "label": "Rhodotorula glutinis CBS 20",
+   "organism": "Rhodotorula glutinis",
+   "strain": "CBS 20",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Hybrid genome assembly and annotation",
+   "released": "2023-07-14",
+   "genome_size": 22884177,
+   "genes": 7607,
+   "protein_coding_genes": 0,
+   "annotation": "Swedish University of Agricultural Sciences Annotation submitted by Swedish University of Agricultural Sciences 2023-06-19",
+   "fasta": {
+    "name": "GCA_920103745.3_Hybrid_genome_assembly_and_annotation_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/103/745/GCA_920103745.3_Hybrid_genome_assembly_and_annotation/GCA_920103745.3_Hybrid_genome_assembly_and_annotation_genomic.fna.gz",
+    "bytes": 6739286
+   },
+   "gff": {
+    "name": "GCA_920103745.3_Hybrid_genome_assembly_and_annotation_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/920/103/745/GCA_920103745.3_Hybrid_genome_assembly_and_annotation/GCA_920103745.3_Hybrid_genome_assembly_and_annotation_genomic.gff.gz",
+    "bytes": 754046
+   }
+  },
+  {
+   "accession": "GCA_062090885.1",
+   "source": "GenBank",
+   "label": "Rhodotorula glutinis JCM 8208",
+   "organism": "Rhodotorula glutinis",
+   "strain": "JCM 8208",
+   "level": "Chromosome",
+   "version_status": "latest",
+   "assembly": "RgluJCM8208v2",
+   "released": "2026-10-15",
+   "genome_size": 22774018,
+   "genes": 7766,
+   "protein_coding_genes": 7609,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2026-10-15",
+   "fasta": {
+    "name": "GCA_062090885.1_RgluJCM8208v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/090/885/GCA_062090885.1_RgluJCM8208v2/GCA_062090885.1_RgluJCM8208v2_genomic.fna.gz",
+    "bytes": 6712506
+   },
+   "gff": {
+    "name": "GCA_062090885.1_RgluJCM8208v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/090/885/GCA_062090885.1_RgluJCM8208v2/GCA_062090885.1_RgluJCM8208v2_genomic.gff.gz",
+    "bytes": 853580
+   }
+  },
+  {
+   "accession": "GCA_050403145.1",
+   "source": "GenBank",
+   "label": "Rhodotorula glutinis JCM8208",
+   "organism": "Rhodotorula glutinis",
+   "strain": "JCM8208",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_glutinis_JCM8208v1",
+   "released": "2024-05-01",
+   "genome_size": 21031453,
+   "genes": 7881,
+   "protein_coding_genes": 7881,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403145.1_Rt_glutinis_JCM8208v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/145/GCA_050403145.1_Rt_glutinis_JCM8208v1/GCA_050403145.1_Rt_glutinis_JCM8208v1_genomic.fna.gz",
+    "bytes": 6607521
+   },
+   "gff": {
+    "name": "GCA_050403145.1_Rt_glutinis_JCM8208v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/145/GCA_050403145.1_Rt_glutinis_JCM8208v1/GCA_050403145.1_Rt_glutinis_JCM8208v1_genomic.gff.gz",
+    "bytes": 1024362
+   }
+  },
+  {
+   "accession": "GCA_050403165.1",
+   "source": "GenBank",
+   "label": "Rhodotorula graminis JCM3775",
+   "organism": "Rhodotorula graminis",
+   "strain": "JCM3775",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_graminis_JCM3775v1",
+   "released": "2024-05-01",
+   "genome_size": 20429315,
+   "genes": 7622,
+   "protein_coding_genes": 7622,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403165.1_Rt_graminis_JCM3775v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/165/GCA_050403165.1_Rt_graminis_JCM3775v1/GCA_050403165.1_Rt_graminis_JCM3775v1_genomic.fna.gz",
+    "bytes": 6445763
+   },
+   "gff": {
+    "name": "GCA_050403165.1_Rt_graminis_JCM3775v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/165/GCA_050403165.1_Rt_graminis_JCM3775v1/GCA_050403165.1_Rt_graminis_JCM3775v1_genomic.gff.gz",
+    "bytes": 991803
+   }
+  },
+  {
+   "accession": "GCF_001329695.1",
+   "source": "RefSeq",
+   "label": "Rhodotorula graminis WP1",
+   "organism": "Rhodotorula graminis WP1",
+   "strain": "WP1",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "Rhoba1_1",
+   "released": "2015-10-19",
+   "genome_size": 21013998,
+   "genes": 7376,
+   "protein_coding_genes": 7222,
+   "annotation": "DOE Joint Genome Institute Annotation submitted by DOE Joint Genome Institute 2020-02-05",
+   "fasta": {
+    "name": "GCF_001329695.1_Rhoba1_1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/001/329/695/GCF_001329695.1_Rhoba1_1/GCF_001329695.1_Rhoba1_1_genomic.fna.gz",
+    "bytes": 6453077
+   },
+   "gff": {
+    "name": "GCF_001329695.1_Rhoba1_1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/001/329/695/GCF_001329695.1_Rhoba1_1/GCF_001329695.1_Rhoba1_1_genomic.gff.gz",
+    "bytes": 1861669
+   }
+  },
+  {
+   "accession": "GCA_051805515.1",
+   "source": "GenBank",
+   "label": "Rhodotorula kratochvilovae JCM10449",
+   "organism": "Rhodotorula kratochvilovae",
+   "strain": "JCM10449",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RkraJCM10449v2",
+   "released": "2025-07-29",
+   "genome_size": 21891242,
+   "genes": 8255,
+   "protein_coding_genes": 8087,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2026-04-02",
+   "fasta": {
+    "name": "GCA_051805515.1_RkraJCM10449v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/515/GCA_051805515.1_RkraJCM10449v2/GCA_051805515.1_RkraJCM10449v2_genomic.fna.gz",
+    "bytes": 6916247
+   },
+   "gff": {
+    "name": "GCA_051805515.1_RkraJCM10449v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/515/GCA_051805515.1_RkraJCM10449v2/GCA_051805515.1_RkraJCM10449v2_genomic.gff.gz",
+    "bytes": 898517
+   }
+  },
+  {
+   "accession": "GCA_051805505.1",
+   "source": "GenBank",
+   "label": "Rhodotorula kratochvilovae JCM10450",
+   "organism": "Rhodotorula kratochvilovae",
+   "strain": "JCM10450",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RkraJCM10450v2",
+   "released": "2025-07-29",
+   "genome_size": 21933702,
+   "genes": 8424,
+   "protein_coding_genes": 8255,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2026-04-02",
+   "fasta": {
+    "name": "GCA_051805505.1_RkraJCM10450v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/505/GCA_051805505.1_RkraJCM10450v2/GCA_051805505.1_RkraJCM10450v2_genomic.fna.gz",
+    "bytes": 6932201
+   },
+   "gff": {
+    "name": "GCA_051805505.1_RkraJCM10450v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/505/GCA_051805505.1_RkraJCM10450v2/GCA_051805505.1_RkraJCM10450v2_genomic.gff.gz",
+    "bytes": 926274
+   }
+  },
+  {
+   "accession": "GCA_058775505.1",
+   "source": "GenBank",
+   "label": "Rhodotorula mucilaginosa DH4148",
+   "organism": "Rhodotorula mucilaginosa",
+   "strain": "DH4148",
+   "level": "Chromosome",
+   "version_status": "latest",
+   "assembly": "UCR_RmucDH4148_1.0",
+   "released": "2026-07-02",
+   "genome_size": 20339634,
+   "genes": 6908,
+   "protein_coding_genes": 6773,
+   "annotation": "University of California, Riverside Annotation submitted by University of California, Riverside 2026-07-02",
+   "fasta": {
+    "name": "GCA_058775505.1_UCR_RmucDH4148_1.0_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/058/775/505/GCA_058775505.1_UCR_RmucDH4148_1.0/GCA_058775505.1_UCR_RmucDH4148_1.0_genomic.fna.gz",
+    "bytes": 6446546
+   },
+   "gff": {
+    "name": "GCA_058775505.1_UCR_RmucDH4148_1.0_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/058/775/505/GCA_058775505.1_UCR_RmucDH4148_1.0/GCA_058775505.1_UCR_RmucDH4148_1.0_genomic.gff.gz",
+    "bytes": 2339144
+   }
+  },
+  {
+   "accession": "GCA_049500115.1",
+   "source": "GenBank",
+   "label": "Rhodotorula mucilaginosa JCM8115",
+   "organism": "Rhodotorula mucilaginosa",
+   "strain": "JCM8115",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_mucilaginosa_JCM8115v1",
+   "released": "2024-05-01",
+   "genome_size": 20115778,
+   "genes": 7153,
+   "protein_coding_genes": 7153,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2024-05-01",
+   "fasta": {
+    "name": "GCA_049500115.1_Rt_mucilaginosa_JCM8115v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/049/500/115/GCA_049500115.1_Rt_mucilaginosa_JCM8115v1/GCA_049500115.1_Rt_mucilaginosa_JCM8115v1_genomic.fna.gz",
+    "bytes": 6431473
+   },
+   "gff": {
+    "name": "GCA_049500115.1_Rt_mucilaginosa_JCM8115v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/049/500/115/GCA_049500115.1_Rt_mucilaginosa_JCM8115v1/GCA_049500115.1_Rt_mucilaginosa_JCM8115v1_genomic.gff.gz",
+    "bytes": 938722
+   }
+  },
+  {
+   "accession": "GCA_016584205.1",
+   "source": "GenBank",
+   "label": "Rhodotorula mucilaginosa KR",
+   "organism": "Rhodotorula mucilaginosa",
+   "strain": "KR",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM1658420v1",
+   "released": "2021-01-08",
+   "genome_size": 20066154,
+   "genes": 7169,
+   "protein_coding_genes": 7059,
+   "annotation": "SysMilk Annotation submitted by SysMilk 2021-01-08",
+   "fasta": {
+    "name": "GCA_016584205.1_ASM1658420v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/016/584/205/GCA_016584205.1_ASM1658420v1/GCA_016584205.1_ASM1658420v1_genomic.fna.gz",
+    "bytes": 6415534
+   },
+   "gff": {
+    "name": "GCA_016584205.1_ASM1658420v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/016/584/205/GCA_016584205.1_ASM1658420v1/GCA_016584205.1_ASM1658420v1_genomic.gff.gz",
+    "bytes": 2114657
+   }
+  },
+  {
+   "accession": "GCF_050403185.1",
+   "source": "RefSeq",
+   "label": "Rhodotorula pacifica JCM10908",
+   "organism": "Rhodotorula pacifica",
+   "strain": "JCM10908",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_pacifica_JCM10908v1",
+   "released": "2024-05-01",
+   "genome_size": 20374152,
+   "genes": 7404,
+   "protein_coding_genes": 7404,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-08-31",
+   "fasta": {
+    "name": "GCF_050403185.1_Rt_pacifica_JCM10908v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/050/403/185/GCF_050403185.1_Rt_pacifica_JCM10908v1/GCF_050403185.1_Rt_pacifica_JCM10908v1_genomic.fna.gz",
+    "bytes": 6471380
+   },
+   "gff": {
+    "name": "GCF_050403185.1_Rt_pacifica_JCM10908v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/050/403/185/GCF_050403185.1_Rt_pacifica_JCM10908v1/GCF_050403185.1_Rt_pacifica_JCM10908v1_genomic.gff.gz",
+    "bytes": 1863569
+   }
+  },
+  {
+   "accession": "GCA_036244875.1",
+   "source": "GenBank",
+   "label": "Rhodotorula paludigena BS15",
+   "organism": "Rhodotorula paludigena",
+   "strain": "BS15",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rhopal_B15_v1.0",
+   "released": "2023-10-03",
+   "genome_size": 22499923,
+   "genes": 7735,
+   "protein_coding_genes": 7735,
+   "annotation": "Research Center for Advanced Analysis, National Agriculture and Food Research Organization Annotation submitted by Research Center for Advanced Analysis, National Agriculture and Food Research Organization 2023-10-03",
+   "fasta": {
+    "name": "GCA_036244875.1_Rhopal_B15_v1.0_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/036/244/875/GCA_036244875.1_Rhopal_B15_v1.0/GCA_036244875.1_Rhopal_B15_v1.0_genomic.fna.gz",
+    "bytes": 7118294
+   },
+   "gff": {
+    "name": "GCA_036244875.1_Rhopal_B15_v1.0_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/036/244/875/GCA_036244875.1_Rhopal_B15_v1.0/GCA_036244875.1_Rhopal_B15_v1.0_genomic.gff.gz",
+    "bytes": 1068073
+   }
+  },
+  {
+   "accession": "GCF_050403205.1",
+   "source": "RefSeq",
+   "label": "Rhodotorula paludigena JCM10292",
+   "organism": "Rhodotorula paludigena",
+   "strain": "JCM10292",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_paludigena_JCM10292v1",
+   "released": "2024-05-01",
+   "genome_size": 20813848,
+   "genes": 7750,
+   "protein_coding_genes": 7750,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-08-31",
+   "fasta": {
+    "name": "GCF_050403205.1_Rt_paludigena_JCM10292v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/050/403/205/GCF_050403205.1_Rt_paludigena_JCM10292v1/GCF_050403205.1_Rt_paludigena_JCM10292v1_genomic.fna.gz",
+    "bytes": 6644540
+   },
+   "gff": {
+    "name": "GCF_050403205.1_Rt_paludigena_JCM10292v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/050/403/205/GCF_050403205.1_Rt_paludigena_JCM10292v1/GCF_050403205.1_Rt_paludigena_JCM10292v1_genomic.gff.gz",
+    "bytes": 1993635
+   }
+  },
+  {
+   "accession": "GCA_062053387.1",
+   "source": "GenBank",
+   "label": "Rhodotorula paludigena NRRL Y-12924",
+   "organism": "Rhodotorula paludigena",
+   "strain": "NRRL Y-12924",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "ASM62053387v1",
+   "released": "2026-10-22",
+   "genome_size": 20789392,
+   "genes": 7917,
+   "protein_coding_genes": 7780,
+   "annotation": "DOE Joint Genome Institute Annotation submitted by DOE Joint Genome Institute 2026-10-22",
+   "fasta": {
+    "name": "GCA_062053387.1_ASM62053387v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/053/387/GCA_062053387.1_ASM62053387v1/GCA_062053387.1_ASM62053387v1_genomic.fna.gz",
+    "bytes": 6619323
+   },
+   "gff": {
+    "name": "GCA_062053387.1_ASM62053387v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/053/387/GCA_062053387.1_ASM62053387v1/GCA_062053387.1_ASM62053387v1_genomic.gff.gz",
+    "bytes": 1638129
+   }
+  },
+  {
+   "accession": "GCA_005059875.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sp. CCFEE 5036",
+   "organism": "Rhodotorula sp. CCFEE 5036",
+   "strain": "CCFEE 5036",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM505987v1",
+   "released": "2019-05-02",
+   "genome_size": 19072598,
+   "genes": 6553,
+   "protein_coding_genes": 6434,
+   "annotation": "University of California, Riverside Annotation submitted by University of California, Riverside 2019-05-02",
+   "fasta": {
+    "name": "GCA_005059875.1_ASM505987v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/005/059/875/GCA_005059875.1_ASM505987v1/GCA_005059875.1_ASM505987v1_genomic.fna.gz",
+    "bytes": 6080583
+   },
+   "gff": {
+    "name": "GCA_005059875.1_ASM505987v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/005/059/875/GCA_005059875.1_ASM505987v1/GCA_005059875.1_ASM505987v1_genomic.gff.gz",
+    "bytes": 1742693
+   }
+  },
+  {
+   "accession": "GCA_001541205.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sp. JG-1b",
+   "organism": "Rhodotorula sp. JG-1b",
+   "strain": "JG-1b",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "Rhosp1",
+   "released": "2016-01-26",
+   "genome_size": 19393393,
+   "genes": 6790,
+   "protein_coding_genes": 6681,
+   "annotation": "DOE Joint Genome Institute Annotation submitted by DOE Joint Genome Institute 2016-01-26",
+   "fasta": {
+    "name": "GCA_001541205.1_Rhosp1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/001/541/205/GCA_001541205.1_Rhosp1/GCA_001541205.1_Rhosp1_genomic.fna.gz",
+    "bytes": 6191026
+   },
+   "gff": {
+    "name": "GCA_001541205.1_Rhosp1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/001/541/205/GCA_001541205.1_Rhosp1/GCA_001541205.1_Rhosp1_genomic.gff.gz",
+    "bytes": 1774891
+   }
+  },
+  {
+   "accession": "GCA_062090886.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sphaerocarpa JCM 3791",
+   "organism": "Rhodotorula sphaerocarpa",
+   "strain": "JCM 3791",
+   "level": "Chromosome",
+   "version_status": "latest",
+   "assembly": "RsphJCM3791v2",
+   "released": "2026-10-15",
+   "genome_size": 17810733,
+   "genes": 6275,
+   "protein_coding_genes": 6154,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2026-10-15",
+   "fasta": {
+    "name": "GCA_062090886.1_RsphJCM3791v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/090/886/GCA_062090886.1_RsphJCM3791v2/GCA_062090886.1_RsphJCM3791v2_genomic.fna.gz",
+    "bytes": 5620538
+   },
+   "gff": {
+    "name": "GCA_062090886.1_RsphJCM3791v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/062/090/886/GCA_062090886.1_RsphJCM3791v2/GCA_062090886.1_RsphJCM3791v2_genomic.gff.gz",
+    "bytes": 689164
+   }
+  },
+  {
+   "accession": "GCA_050403225.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sphaerocarpa JCM8202",
+   "organism": "Rhodotorula sphaerocarpa",
+   "strain": "JCM8202",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_sphaerocarpa_JCM8202v1",
+   "released": "2024-05-01",
+   "genome_size": 17460028,
+   "genes": 6406,
+   "protein_coding_genes": 6406,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/225/GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1/GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1_genomic.fna.gz",
+    "bytes": 5568364
+   },
+   "gff": {
+    "name": "GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/225/GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1/GCA_050403225.1_Rt_sphaerocarpa_JCM8202v1_genomic.gff.gz",
+    "bytes": 852363
+   }
+  },
+  {
+   "accession": "GCA_051805495.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sphaerocarpa JCM8202",
+   "organism": "Rhodotorula sphaerocarpa",
+   "strain": "JCM8202",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RsphJCM8202v2",
+   "released": "2025-07-29",
+   "genome_size": 17498718,
+   "genes": 6390,
+   "protein_coding_genes": 6267,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805495.1_RsphJCM8202v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/495/GCA_051805495.1_RsphJCM8202v2/GCA_051805495.1_RsphJCM8202v2_genomic.fna.gz",
+    "bytes": 5547766
+   },
+   "gff": {
+    "name": "GCA_051805495.1_RsphJCM8202v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/495/GCA_051805495.1_RsphJCM8202v2/GCA_051805495.1_RsphJCM8202v2_genomic.gff.gz",
+    "bytes": 714928
+   }
+  },
+  {
+   "accession": "GCA_060419215.1",
+   "source": "GenBank",
+   "label": "Rhodotorula sphaerocarpa NRRL Y-7192",
+   "organism": "Rhodotorula sphaerocarpa",
+   "strain": "NRRL Y-7192",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "UCR_RsphaeNRRLY7192_1.0",
+   "released": "2026-08-25",
+   "genome_size": 17492584,
+   "genes": 6229,
+   "protein_coding_genes": 6110,
+   "annotation": "University of California, Riverside Annotation submitted by University of California, Riverside 2026-08-25",
+   "fasta": {
+    "name": "GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/060/419/215/GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0/GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0_genomic.fna.gz",
+    "bytes": 5544835
+   },
+   "gff": {
+    "name": "GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/060/419/215/GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0/GCA_060419215.1_UCR_RsphaeNRRLY7192_1.0_genomic.gff.gz",
+    "bytes": 3840507
+   }
+  },
+  {
+   "accession": "GCA_002922495.1",
+   "source": "GenBank",
+   "label": "Rhodotorula taiwanensis MD1149",
+   "organism": "Rhodotorula taiwanensis",
+   "strain": "MD1149",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM292249v1",
+   "released": "2018-02-07",
+   "genome_size": 19568495,
+   "genes": 7156,
+   "protein_coding_genes": 7014,
+   "annotation": "Lawrence Livermore National Laboratory Annotation submitted by Lawrence Livermore National Laboratory 2018-02-07",
+   "fasta": {
+    "name": "GCA_002922495.1_ASM292249v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/002/922/495/GCA_002922495.1_ASM292249v1/GCA_002922495.1_ASM292249v1_genomic.fna.gz",
+    "bytes": 6234185
+   },
+   "gff": {
+    "name": "GCA_002922495.1_ASM292249v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/002/922/495/GCA_002922495.1_ASM292249v1/GCA_002922495.1_ASM292249v1_genomic.gff.gz",
+    "bytes": 1440370
+   }
+  },
+  {
+   "accession": "GCA_000222205.2",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides ATCC 204091",
+   "organism": "Rhodotorula toruloides ATCC 204091",
+   "strain": "ATCC 204091",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "R.glutinis2",
+   "released": "2013-12-03",
+   "genome_size": 20478880,
+   "genes": 3361,
+   "protein_coding_genes": 2817,
+   "annotation": "MISSISSIPPI STATE UNIVERSITY Annotation submitted by MISSISSIPPI STATE UNIVERSITY 2014-01-23",
+   "fasta": {
+    "name": "GCA_000222205.2_R.glutinis2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/222/205/GCA_000222205.2_R.glutinis2/GCA_000222205.2_R.glutinis2_genomic.fna.gz",
+    "bytes": 6546762
+   },
+   "gff": {
+    "name": "GCA_000222205.2_R.glutinis2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/222/205/GCA_000222205.2_R.glutinis2/GCA_000222205.2_R.glutinis2_genomic.gff.gz",
+    "bytes": 873263
+   }
+  },
+  {
+   "accession": "GCA_051308255.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides ATCC 26217",
+   "organism": "Rhodotorula toruloides",
+   "strain": "ATCC 26217",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "Rhoto_ATCC26217_1",
+   "released": "2025-05-07",
+   "genome_size": 20209575,
+   "genes": 8343,
+   "protein_coding_genes": 8224,
+   "annotation": "DOE Joint Genome Institute Annotation submitted by DOE Joint Genome Institute 2025-07-14",
+   "fasta": {
+    "name": "GCA_051308255.1_Rhoto_ATCC26217_1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/308/255/GCA_051308255.1_Rhoto_ATCC26217_1/GCA_051308255.1_Rhoto_ATCC26217_1_genomic.fna.gz",
+    "bytes": 6480005
+   },
+   "gff": {
+    "name": "GCA_051308255.1_Rhoto_ATCC26217_1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/308/255/GCA_051308255.1_Rhoto_ATCC26217_1/GCA_051308255.1_Rhoto_ATCC26217_1_genomic.gff.gz",
+    "bytes": 2050221
+   }
+  },
+  {
+   "accession": "GCA_034509285.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides BOT-A2",
+   "organism": "Rhodotorula toruloides",
+   "strain": "BOT-A2",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "ASM3450928v1",
+   "released": "2023-12-21",
+   "genome_size": 20535011,
+   "genes": 7001,
+   "protein_coding_genes": 6860,
+   "annotation": "Lund University Annotation submitted by Lund University 2023-12-21",
+   "fasta": {
+    "name": "GCA_034509285.1_ASM3450928v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/034/509/285/GCA_034509285.1_ASM3450928v1/GCA_034509285.1_ASM3450928v1_genomic.fna.gz",
+    "bytes": 6527655
+   },
+   "gff": {
+    "name": "GCA_034509285.1_ASM3450928v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/034/509/285/GCA_034509285.1_ASM3450928v1/GCA_034509285.1_ASM3450928v1_genomic.gff.gz",
+    "bytes": 2074877
+   }
+  },
+  {
+   "accession": "GCA_921037615.3",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides CBS14",
+   "organism": "Rhodotorula toruloides",
+   "strain": "CBS14",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Hybrid genome assembly and annotation 02",
+   "released": "2023-07-14",
+   "genome_size": 20534857,
+   "genes": 9464,
+   "protein_coding_genes": 0,
+   "annotation": "Swedish University of Agricultural Sciences Annotation submitted by Swedish University of Agricultural Sciences 2023-06-16",
+   "fasta": {
+    "name": "GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/921/037/615/GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02/GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02_genomic.fna.gz",
+    "bytes": 6538531
+   },
+   "gff": {
+    "name": "GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/921/037/615/GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02/GCA_921037615.3_Hybrid_genome_assembly_and_annotation_02_genomic.gff.gz",
+    "bytes": 1205899
+   }
+  },
+  {
+   "accession": "GCA_003234015.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides CECT1137",
+   "organism": "Rhodotorula toruloides",
+   "strain": "CECT1137",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "ASM323401v1",
+   "released": "2014-06-05",
+   "genome_size": 20445260,
+   "genes": 8552,
+   "protein_coding_genes": 8079,
+   "annotation": "INRA UMR 1319 Annotation submitted by INRA UMR 1319 2015-03-05",
+   "fasta": {
+    "name": "GCA_003234015.1_ASM323401v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/003/234/015/GCA_003234015.1_ASM323401v1/GCA_003234015.1_ASM323401v1_genomic.fna.gz",
+    "bytes": 6516654
+   },
+   "gff": {
+    "name": "GCA_003234015.1_ASM323401v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/003/234/015/GCA_003234015.1_ASM323401v1/GCA_003234015.1_ASM323401v1_genomic.gff.gz",
+    "bytes": 2369943
+   }
+  },
+  {
+   "accession": "GCA_051805595.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides JCM10020",
+   "organism": "Rhodotorula toruloides",
+   "strain": "JCM10020",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtJCM10020v2",
+   "released": "2025-07-29",
+   "genome_size": 20434936,
+   "genes": 8111,
+   "protein_coding_genes": 7984,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805595.1_RtJCM10020v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/595/GCA_051805595.1_RtJCM10020v2/GCA_051805595.1_RtJCM10020v2_genomic.fna.gz",
+    "bytes": 6501623
+   },
+   "gff": {
+    "name": "GCA_051805595.1_RtJCM10020v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/595/GCA_051805595.1_RtJCM10020v2/GCA_051805595.1_RtJCM10020v2_genomic.gff.gz",
+    "bytes": 878004
+   }
+  },
+  {
+   "accession": "GCA_051805585.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides JCM10021",
+   "organism": "Rhodotorula toruloides",
+   "strain": "JCM10021",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtJCM10021v2",
+   "released": "2025-07-29",
+   "genome_size": 20442272,
+   "genes": 7955,
+   "protein_coding_genes": 7832,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805585.1_RtJCM10021v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/585/GCA_051805585.1_RtJCM10021v2/GCA_051805585.1_RtJCM10021v2_genomic.fna.gz",
+    "bytes": 6521025
+   },
+   "gff": {
+    "name": "GCA_051805585.1_RtJCM10021v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/585/GCA_051805585.1_RtJCM10021v2/GCA_051805585.1_RtJCM10021v2_genomic.gff.gz",
+    "bytes": 855560
+   }
+  },
+  {
+   "accession": "GCA_051805575.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides JCM10049",
+   "organism": "Rhodotorula toruloides",
+   "strain": "JCM10049",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtJCM10049v2",
+   "released": "2025-07-29",
+   "genome_size": 20335635,
+   "genes": 8014,
+   "protein_coding_genes": 7887,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805575.1_RtJCM10049v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/575/GCA_051805575.1_RtJCM10049v2/GCA_051805575.1_RtJCM10049v2_genomic.fna.gz",
+    "bytes": 6481285
+   },
+   "gff": {
+    "name": "GCA_051805575.1_RtJCM10049v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/575/GCA_051805575.1_RtJCM10049v2/GCA_051805575.1_RtJCM10049v2_genomic.gff.gz",
+    "bytes": 871604
+   }
+  },
+  {
+   "accession": "GCA_051805565.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides JCM10295",
+   "organism": "Rhodotorula toruloides",
+   "strain": "JCM10295",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtJCM10295v2",
+   "released": "2025-07-29",
+   "genome_size": 19483845,
+   "genes": 7257,
+   "protein_coding_genes": 7139,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805565.1_RtJCM10295v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/565/GCA_051805565.1_RtJCM10295v2/GCA_051805565.1_RtJCM10295v2_genomic.fna.gz",
+    "bytes": 6183598
+   },
+   "gff": {
+    "name": "GCA_051805565.1_RtJCM10295v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/565/GCA_051805565.1_RtJCM10295v2/GCA_051805565.1_RtJCM10295v2_genomic.gff.gz",
+    "bytes": 796906
+   }
+  },
+  {
+   "accession": "GCA_051805545.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides JCM10296",
+   "organism": "Rhodotorula toruloides",
+   "strain": "JCM10296",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtJCM10296v2",
+   "released": "2025-07-29",
+   "genome_size": 20410262,
+   "genes": 7961,
+   "protein_coding_genes": 7836,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805545.1_RtJCM10296v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/545/GCA_051805545.1_RtJCM10296v2/GCA_051805545.1_RtJCM10296v2_genomic.fna.gz",
+    "bytes": 6524307
+   },
+   "gff": {
+    "name": "GCA_051805545.1_RtJCM10296v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/545/GCA_051805545.1_RtJCM10296v2/GCA_051805545.1_RtJCM10296v2_genomic.gff.gz",
+    "bytes": 862595
+   }
+  },
+  {
+   "accession": "GCA_029694785.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides LAB-07",
+   "organism": "Rhodotorula toruloides",
+   "strain": "LAB-07",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "ASM2969478v1",
+   "released": "2023-04-12",
+   "genome_size": 20784202,
+   "genes": 5527,
+   "protein_coding_genes": 5296,
+   "annotation": "Seoul National University Annotation submitted by Seoul National University 2023-04-12",
+   "fasta": {
+    "name": "GCA_029694785.1_ASM2969478v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/029/694/785/GCA_029694785.1_ASM2969478v1/GCA_029694785.1_ASM2969478v1_genomic.fna.gz",
+    "bytes": 6542274
+   },
+   "gff": {
+    "name": "GCA_029694785.1_ASM2969478v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/029/694/785/GCA_029694785.1_ASM2969478v1/GCA_029694785.1_ASM2969478v1_genomic.gff.gz",
+    "bytes": 1837978
+   }
+  },
+  {
+   "accession": "GCA_000988875.2",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC 0880",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC 0880",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "ASM98887v2",
+   "released": "2018-03-14",
+   "genome_size": 20683845,
+   "genes": 8609,
+   "protein_coding_genes": 8489,
+   "annotation": "University of California, Berkeley Annotation submitted by University of California, Berkeley 2018-03-14",
+   "fasta": {
+    "name": "GCA_000988875.2_ASM98887v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/988/875/GCA_000988875.2_ASM98887v2/GCA_000988875.2_ASM98887v2_genomic.fna.gz",
+    "bytes": 6573812
+   },
+   "gff": {
+    "name": "GCA_000988875.2_ASM98887v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/988/875/GCA_000988875.2_ASM98887v2/GCA_000988875.2_ASM98887v2_genomic.gff.gz",
+    "bytes": 2042411
+   }
+  },
+  {
+   "accession": "GCA_007990605.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC10032",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC10032",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt10032-v1",
+   "released": "2019-07-19",
+   "genome_size": 19703563,
+   "genes": 6909,
+   "protein_coding_genes": 6909,
+   "annotation": "Nagaoka University of Technology Annotation submitted by Nagaoka University of Technology 2019-07-19",
+   "fasta": {
+    "name": "GCA_007990605.1_Rt10032-v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/007/990/605/GCA_007990605.1_Rt10032-v1/GCA_007990605.1_Rt10032-v1_genomic.fna.gz",
+    "bytes": 6285833
+   },
+   "gff": {
+    "name": "GCA_007990605.1_Rt10032-v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/007/990/605/GCA_007990605.1_Rt10032-v1/GCA_007990605.1_Rt10032-v1_genomic.gff.gz",
+    "bytes": 816286
+   }
+  },
+  {
+   "accession": "GCA_050403245.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC10512",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC10512",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_toruloides_NBRC10512v1",
+   "released": "2024-05-01",
+   "genome_size": 20381470,
+   "genes": 8250,
+   "protein_coding_genes": 8250,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403245.1_Rt_toruloides_NBRC10512v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/245/GCA_050403245.1_Rt_toruloides_NBRC10512v1/GCA_050403245.1_Rt_toruloides_NBRC10512v1_genomic.fna.gz",
+    "bytes": 6539707
+   },
+   "gff": {
+    "name": "GCA_050403245.1_Rt_toruloides_NBRC10512v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/245/GCA_050403245.1_Rt_toruloides_NBRC10512v1/GCA_050403245.1_Rt_toruloides_NBRC10512v1_genomic.gff.gz",
+    "bytes": 1050326
+   }
+  },
+  {
+   "accession": "GCA_051805535.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC10512",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC10512",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtNBRC10512v2",
+   "released": "2025-07-29",
+   "genome_size": 20386868,
+   "genes": 8099,
+   "protein_coding_genes": 7973,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805535.1_RtNBRC10512v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/535/GCA_051805535.1_RtNBRC10512v2/GCA_051805535.1_RtNBRC10512v2_genomic.fna.gz",
+    "bytes": 6473041
+   },
+   "gff": {
+    "name": "GCA_051805535.1_RtNBRC10512v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/535/GCA_051805535.1_RtNBRC10512v2/GCA_051805535.1_RtNBRC10512v2_genomic.gff.gz",
+    "bytes": 878168
+   }
+  },
+  {
+   "accession": "GCA_050403265.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC10513",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC10513",
+   "level": "Contig",
+   "version_status": "latest",
+   "assembly": "Rt_toruloides_NBRC10513v1",
+   "released": "2024-05-01",
+   "genome_size": 20583880,
+   "genes": 8306,
+   "protein_coding_genes": 8306,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-05-16",
+   "fasta": {
+    "name": "GCA_050403265.1_Rt_toruloides_NBRC10513v1_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/265/GCA_050403265.1_Rt_toruloides_NBRC10513v1/GCA_050403265.1_Rt_toruloides_NBRC10513v1_genomic.fna.gz",
+    "bytes": 6586343
+   },
+   "gff": {
+    "name": "GCA_050403265.1_Rt_toruloides_NBRC10513v1_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/050/403/265/GCA_050403265.1_Rt_toruloides_NBRC10513v1/GCA_050403265.1_Rt_toruloides_NBRC10513v1_genomic.gff.gz",
+    "bytes": 1034754
+   }
+  },
+  {
+   "accession": "GCA_051805525.1",
+   "source": "GenBank",
+   "label": "Rhodotorula toruloides NBRC10513",
+   "organism": "Rhodotorula toruloides",
+   "strain": "NBRC10513",
+   "level": "Complete Genome",
+   "version_status": "latest",
+   "assembly": "RtNBRC10513v2",
+   "released": "2025-07-29",
+   "genome_size": 20635648,
+   "genes": 7948,
+   "protein_coding_genes": 7825,
+   "annotation": "Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture Annotation submitted by Laboratory of Yeast Systematics, Tokyos NODAI Research Institute, Tokyo University Of Agriculture 2025-07-29",
+   "fasta": {
+    "name": "GCA_051805525.1_RtNBRC10513v2_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/525/GCA_051805525.1_RtNBRC10513v2/GCA_051805525.1_RtNBRC10513v2_genomic.fna.gz",
+    "bytes": 6573199
+   },
+   "gff": {
+    "name": "GCA_051805525.1_RtNBRC10513v2_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/051/805/525/GCA_051805525.1_RtNBRC10513v2/GCA_051805525.1_RtNBRC10513v2_genomic.gff.gz",
+    "bytes": 857975
+   }
+  },
+  {
+   "accession": "GCF_000320785.1",
+   "source": "RefSeq",
+   "label": "Rhodotorula toruloides NP11",
+   "organism": "Rhodotorula toruloides NP11",
+   "strain": "NP11",
+   "level": "Scaffold",
+   "version_status": "latest",
+   "assembly": "RHOziaDV1.0",
+   "released": "2013-04-01",
+   "genome_size": 20223942,
+   "genes": 8171,
+   "protein_coding_genes": 8140,
+   "annotation": "Dalian Institute of Chemical Physics Annotation submitted by Dalian Institute of Chemical Physics 2024-01-02",
+   "fasta": {
+    "name": "GCF_000320785.1_RHOziaDV1.0_genomic.fna.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/320/785/GCF_000320785.1_RHOziaDV1.0/GCF_000320785.1_RHOziaDV1.0_genomic.fna.gz",
+    "bytes": 6465347
+   },
+   "gff": {
+    "name": "GCF_000320785.1_RHOziaDV1.0_genomic.gff.gz",
+    "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/320/785/GCF_000320785.1_RHOziaDV1.0/GCF_000320785.1_RHOziaDV1.0_genomic.gff.gz",
+    "bytes": 2011811
+   }
+  },
+  {
    "accession": "GCF_000146045.2",
    "source": "RefSeq",
    "label": "Saccharomyces cerevisiae S288C",
@@ -3261,9 +4511,9 @@
    "assembly": "ASM294v3",
    "released": "2019-07-23",
    "genome_size": 12571820,
-   "genes": 12645,
-   "protein_coding_genes": 5124,
-   "annotation": "PomBase Annotation submitted by PomBase 2024-08-16",
+   "genes": 12679,
+   "protein_coding_genes": 5126,
+   "annotation": "PomBase GCF_000002945.2-RS_2026_11 2026-11-13",
    "fasta": {
     "name": "GCF_000002945.2_ASM294v3_genomic.fna.gz",
     "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/002/945/GCF_000002945.2_ASM294v3/GCF_000002945.2_ASM294v3_genomic.fna.gz",
@@ -3272,7 +4522,7 @@
    "gff": {
     "name": "GCF_000002945.2_ASM294v3_genomic.gff.gz",
     "url": "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/002/945/GCF_000002945.2_ASM294v3/GCF_000002945.2_ASM294v3_genomic.gff.gz",
-    "bytes": 1495495
+    "bytes": 1475243
    }
   },
   {

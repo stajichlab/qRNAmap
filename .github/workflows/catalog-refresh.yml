@@ -1,0 +1,64 @@
+# Monthly refresh of the genome lists from the NCBI fungi assembly tables:
+#   crates/genome-catalog/data/genomes.json      the built-in catalog (hand-picked, RefSeq chromosome-level, whole genera)
+#   crates/genome-catalog/data/genomes-all.json  the full list: every latest, annotated fungal genome at NCBI (about 6,000)
+# Pre-built indexes are separate: only the genomes in indexes-manifest-targets.json get one (build-indexes.yml); every
+# other genome has its index built by the page.
+# When a list changed, the job opens (or updates) a pull request on branch catalog-refresh. A pull request made with
+# GITHUB_TOKEN does not start the other workflows: close and reopen it, or push to it, to run CI. The repository setting
+# "Allow GitHub Actions to create and approve pull requests" must be on.
+name: Genome catalog refresh
+on:
+  schedule:
+    - cron: '17 6 3 * *'   # 06:17 UTC on the 3rd of each month
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: NCBI fungi assembly tables
+        run: |
+          mkdir -p "$RUNNER_TEMP/ncbi"
+          curl -fsS --retry 5 -o "$RUNNER_TEMP/ncbi/refseq.txt" https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summary.txt
+          curl -fsS --retry 5 -o "$RUNNER_TEMP/ncbi/genbank.txt" https://ftp.ncbi.nlm.nih.gov/genomes/genbank/fungi/assembly_summary.txt
+          wc -l "$RUNNER_TEMP"/ncbi/*.txt
+      - name: Built-in catalog
+        working-directory: crates/genome-catalog/scripts
+        run: python3 -I make_genome_list.py --summary "$RUNNER_TEMP/ncbi/refseq.txt" --genbank-summary "$RUNNER_TEMP/ncbi/genbank.txt"
+      - name: Full list
+        working-directory: crates/genome-catalog/scripts
+        run: python3 -I make_genome_list.py --all --workers 4 --summary "$RUNNER_TEMP/ncbi/refseq.txt" --genbank-summary "$RUNNER_TEMP/ncbi/genbank.txt"
+      - name: Pull request when a list changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The "generated" date alone is not a change.
+          changed=$(git diff --numstat -- crates/genome-catalog/data | awk '$1 > 1 || $2 > 1' | wc -l)
+          if [ "$changed" -eq 0 ]; then echo "No change in the genome lists."; exit 0; fi
+          git diff --stat -- crates/genome-catalog/data
+          count() { python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["genomes"]))' "$1"; }
+          body="Monthly refresh from the NCBI fungi assembly tables ($(date -u +%F)).
+
+          - Built-in catalog (genomes.json): $(count crates/genome-catalog/data/genomes.json) genomes
+          - Full list (genomes-all.json): $(count crates/genome-catalog/data/genomes-all.json) genomes
+
+          Pre-built indexes are unchanged (indexes-manifest-targets.json). Made by .github/workflows/catalog-refresh.yml;
+          close and reopen this pull request to run CI on it."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C catalog-refresh
+          git commit -q -am "catalog: monthly refresh from NCBI ($(date -u +%F))"
+          git push -f origin catalog-refresh
+          if gh pr view catalog-refresh --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit catalog-refresh --body "$body"
+          else
+            gh pr create --base main --head catalog-refresh --title "catalog: monthly refresh from NCBI" --body "$body"
+          fi
