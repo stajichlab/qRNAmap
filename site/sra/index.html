@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qRNAmap public RNA-seq data</title>
+<meta name="description" content="Find public RNA-seq runs at ENA and NCBI SRA, choose the runs of an analysis set, fill in sample metadata, and get samples.tsv and a download script.">
+<script>
+try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<link rel="stylesheet" href="../style.css?v=__BUILD__">
+</head>
+<body class="wide-page">
+<div class="topbar">
+  <h1>Public RNA-seq data</h1>
+  <div class="topbar-actions">
+    <button type="button" id="btn-start-over" class="button-reset" title="Clear the search, the selection and the table">Start over</button>
+    <nav class="themes" aria-label="Colour theme">
+      <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+    </nav>
+  </div>
+</div>
+<p class="lead"><a href="../">qRNAmap</a> (beta): find public RNA-seq runs, choose an analysis set, and get the <code>samples.tsv</code> of the
+  <a href="../analyze/">Analyze page</a> and the command-line tool with a script that downloads the reads.</p>
+
+<section class="step" id="sra-search" aria-labelledby="h-search">
+  <h2 id="h-search">1. Search</h2>
+  <p class="small">The runs come from <a href="https://www.ebi.ac.uk/ena/browser/">ENA</a>, which mirrors the NCBI SRA and serves the FASTQ files
+    with their MD5. The page asks ENA and NCBI directly from this browser; nothing goes through a qRNAmap server.</p>
+  <form id="search-form" class="sra-form">
+    <p class="field-row">
+      <label for="q-taxon">Organism or taxon</label>
+      <input id="q-taxon" type="text" size="32" list="taxon-suggest" placeholder="Rhodotorula mucilaginosa or 5537" spellcheck="false" autocomplete="off">
+      <datalist id="taxon-suggest"></datalist>
+      <label><input id="q-subtaxa" type="checkbox" checked> with strains and lower taxa</label>
+    </p>
+    <p class="field-row">
+      <label><input id="q-rna" type="checkbox" checked> RNA-seq only (transcriptomic libraries)</label>
+      <label for="q-layout">Layout</label>
+      <select id="q-layout"><option value="">any</option><option value="PAIRED">paired-end</option><option value="SINGLE">single-end</option></select>
+      <label for="q-platform">Platform</label>
+      <select id="q-platform"><option value="">any</option><option value="ILLUMINA" selected>Illumina</option><option value="BGISEQ">BGI / MGI</option>
+        <option value="ION_TORRENT">Ion Torrent</option><option value="OXFORD_NANOPORE">Oxford Nanopore</option><option value="PACBIO_SMRT">PacBio</option></select>
+    </p>
+    <p class="field-row">
+      <label for="q-study">Studies (optional)</label>
+      <input id="q-study" type="text" size="28" placeholder="PRJNA628936 SRP256000" spellcheck="false">
+      <label for="q-text">Words in the titles (optional)</label>
+      <input id="q-text" type="text" size="20" placeholder="chitosan" spellcheck="false">
+    </p>
+    <p><button id="btn-search-ena" type="submit" class="button">Search ENA</button></p>
+  </form>
+  <details id="ncbi-box">
+    <summary>Or paste an NCBI SRA search (the query, or the address of a search page at ncbi.nlm.nih.gov/sra)</summary>
+    <label for="ncbi-term" class="visually-hidden">NCBI SRA query or search address</label>
+    <textarea id="ncbi-term" rows="3" spellcheck="false" placeholder='"Rhodotorula mucilaginosa"[orgn] AND "biomol rna"[Properties]   or   GSE149999   or   https://www.ncbi.nlm.nih.gov/sra?term=…'></textarea>
+    <p><button type="button" id="btn-search-ncbi">Search NCBI SRA</button>
+      <span class="small">NCBI finds the runs; ENA gives their files. A run that ENA does not have yet is fetched by the script with <code>fasterq-dump</code>.</span></p>
+  </details>
+  <p id="search-status" class="small" role="status" aria-live="polite"></p>
+  <ul id="search-error" class="error" role="alert" hidden></ul>
+</section>
+
+<section class="step" id="sra-runs" aria-labelledby="h-runs" hidden>
+  <h2 id="h-runs">2. Choose the runs</h2>
+  <p id="runs-summary"></p>
+  <p class="field-row">
+    <label for="runs-filter">Filter</label>
+    <input id="runs-filter" type="search" size="28" placeholder="study, run, sample or title words" spellcheck="false">
+    <button type="button" id="btn-select-shown">Select shown</button>
+    <button type="button" id="btn-clear-selection">Clear selection</button>
+  </p>
+  <div id="studies"></div>
+  <p id="selection-summary" class="note" role="status" aria-live="polite"></p>
+  <p><button type="button" id="btn-to-samples" class="button">Use the selected runs</button></p>
+</section>
+
+<section class="step" id="sra-samples" aria-labelledby="h-samples" hidden>
+  <h2 id="h-samples">3. Samples and metadata</h2>
+  <p class="small">Sample attributes come from NCBI BioSample (treatment, strain, time, replicate…). Tick the ones that should be sheet columns;
+    edit any cell. A column named <code>condition</code> is what the Analyze page compares by default.</p>
+  <p id="biosample-status" class="small" role="status" aria-live="polite"></p>
+  <p class="field-row">
+    <label for="name-from">Sample names from</label>
+    <select id="name-from"><option value="run">run accession (SRR…)</option><option value="alias">sample name (submitter)</option><option value="title">sample title</option></select>
+  </p>
+  <fieldset id="attr-choice" class="attr-choice"><legend>Columns</legend><div id="attr-list" class="field-row"></div>
+    <p class="field-row"><label for="new-col">New column</label><input id="new-col" type="text" size="14" placeholder="condition" spellcheck="false">
+      <button type="button" id="btn-add-col">Add column</button></p>
+  </fieldset>
+  <div class="table-scroll"><table id="sample-table" class="builder-table"></table></div>
+</section>
+
+<section class="step" id="sra-out" aria-labelledby="h-out" hidden>
+  <h2 id="h-out">4. Sheet and download</h2>
+  <p>
+    <label for="reads-dir">Folder of the reads on the computer that runs <code>qrnamap</code> (optional)</label><br>
+    <input id="reads-dir" type="text" size="48" placeholder="/bigdata/mylab/reads/rhodotorula" spellcheck="false">
+  </p>
+  <ul id="sheet-check" class="error" role="alert" hidden></ul>
+  <p id="out-summary" class="note"></p>
+  <p class="field-row">
+    <button type="button" id="dl-sheet" class="button">Download samples.tsv</button>
+    <button type="button" id="dl-script">Download download.sh</button>
+    <button type="button" id="dl-meta">Download metadata.tsv</button>
+  </p>
+  <p class="small">Run the script where the reads should go (a laptop or a cluster node): <code>bash download.sh /path/to/reads</code>, or
+    <code>JOBS=4 bash download.sh …</code> for 4 files at a time. It resumes partial files, checks every file's MD5 and can be run again.</p>
+  <div id="desktop-download" class="note" hidden>
+    <h3>Download with the desktop app</h3>
+    <p class="field-row"><button type="button" id="btn-pick-dir">Choose a folder…</button> <code id="dl-dir"></code></p>
+    <p class="field-row"><button type="button" id="btn-download-now" class="button" disabled>Download the reads</button>
+      <button type="button" id="btn-cancel-download" hidden>Stop</button></p>
+    <progress id="dl-progress" hidden></progress>
+    <p id="dl-status" class="small" role="status" aria-live="polite"></p>
+  </div>
+  <details open>
+    <summary>Preview of samples.tsv</summary>
+    <pre id="sheet-preview" class="sheet-preview"></pre>
+  </details>
+</section>
+
+<footer>qRNAmap, Stajich Lab. <a href="https://github.com/stajichlab/qRNAmap">github.com/stajichlab/qRNAmap</a>.
+  Data: <a href="https://www.ebi.ac.uk/ena/browser/">ENA</a> and <a href="https://www.ncbi.nlm.nih.gov/sra">NCBI SRA</a>.</footer>
+<script src="../theme.js?v=__BUILD__"></script>
+<script type="module" src="app.js?v=__BUILD__"></script>
+</body>
+</html>

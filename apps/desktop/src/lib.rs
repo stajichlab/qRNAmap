@@ -8,6 +8,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
+pub mod download;
+
 use qrnamap_core::{
     gene_counts_from_abundance, kallisto_quant, parse_tx2gene, zero_warning,
     Quantifier, RunConfig, Sample, Strandedness,
@@ -1102,6 +1104,9 @@ pub fn run() {
             commands::cancel_native_quant,
             commands::pick_directory_dialog,
             commands::resolve_path,
+            download::commands::start_download,
+            download::commands::download_status,
+            download::commands::cancel_download,
         ])
         .setup(|app| {
             #[allow(unused_variables)]

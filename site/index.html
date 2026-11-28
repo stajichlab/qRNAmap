@@ -23,6 +23,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
 
 <p class="warn" id="beta-notice" role="note"><strong>Beta release.</strong> The web page and the desktop app work end to end, but they are new: results, file formats and limits may change between versions, and parts are tested only on small data. Check results you publish with the command-line tool (DESeq2). Please report problems on <a href="https://github.com/stajichlab/qRNAmap/issues">GitHub issues</a>.</p>
 <p><a class="button" id="analyze-link" href="analyze/">Open the tool (beta)</a></p>
+<p><a id="sra-link" href="sra/">Find public RNA-seq data (ENA and NCBI SRA)</a>: choose runs by organism or study, add the BioSample attributes as treatment columns, and get <code>samples.tsv</code> with a script that downloads the reads.</p>
 <p><a id="sheet-link" href="sheet/">Make a sample sheet from FASTQ file names</a>: pairs mates and lanes, lets you add treatment columns, and writes the <code>samples.tsv</code> of the tool and the command line.</p>
 <p class="lead">The tool has three steps: 1. genome (download a catalog genome or read your FASTA and GFF3, and build the kallisto index), 2. samples (count the reads of each sample with kallisto), 3. results (count table, quality plots, a quick differential-expression screen, and downloads).</p>
 
