@@ -15,6 +15,14 @@
 //! - [`glm`]: the negative binomial GLM by IRLS (`fitBeta`), with its rules for abandoning a row;
 //! - [`dispersion`]: gene-wise dispersions (`fitDisp`, `fitDispGrid`).
 //!
+//! Phase 4, `DESeq()` + `results()` end to end ([`pipeline::deseq`]), checked against DESeq2's results on the fixtures:
+//! - [`dispersion`]: the parametric trend (with R's `glm.fit` for the Gamma family), varLogDispEsts, MAP dispersions;
+//! - [`prior_table`]: the dispersion prior variance, both paths (the m − p <= 3 histogram match uses `prior_hist.tsv`);
+//! - [`glm`] and [`optim`]: the `optim` fallback as a bounded quasi-Newton fit (a documented divergence), contrasts;
+//! - [`cooks`]: Cook's distances and maxCooks; [`filter`]: independent filtering;
+//! - [`pipeline`]: the Wald test and contrasts, the Cook's cutoff and its two-group exception, and the stops for what the
+//!   port does not do yet (a failed parametric trend; cells with 7 or more samples).
+//!
 //! Files that follow R's or DESeq2's code say so. R's code is GPL (>= 2) and DESeq2 is LGPL (>= 3); qRNAmap is GPL-3.0.
 
 pub mod checks;
@@ -24,6 +32,10 @@ pub mod glm;
 pub mod linalg;
 pub mod loess;
 pub mod model_matrix;
+pub mod optim;
+pub mod prior_table;
+pub mod cooks;
+pub mod pipeline;
 pub mod size_factors;
 pub mod smooth;
 pub mod special;

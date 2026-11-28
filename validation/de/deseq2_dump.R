@@ -85,7 +85,7 @@ for (key in c("H", "cooks")) {
 }
 
 md <- metadata(res)
-lf <- md$lowessFit
+lf <- md[["lo.fit"]]  # DESeq2 stores the filter curve as "lo.fit" (fixtures made before 2026-11-28 have NA here)
 filt <- data.frame(theta = md$filterNumRej$theta, numRej = md$filterNumRej$numRej,
                    lowess = if (is.null(lf) || length(lf$y) != nrow(md$filterNumRej)) NA else lf$y)
 put(filt, "filter.tsv")
