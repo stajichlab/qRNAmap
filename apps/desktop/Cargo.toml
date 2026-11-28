@@ -32,3 +32,5 @@ qrnamap-cli = { path = "../../crates/qrnamap-cli" }
 tempfile = "3"
 flate2 = "1"
 rfd = "0.15"
+ureq = "2"
+md5 = "0.7"

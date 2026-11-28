@@ -114,3 +114,21 @@ export async function cancelNativeQuant() {
 
 /** File extensions offered by the native FASTQ pickers. */
 export const FASTQ_EXTS = ['fastq', 'fq', 'gz'];
+
+/**
+ * Desktop app: download public FASTQ files (ENA) into `dir` in the background, resumed and MD5-checked.
+ * `files`: [{url, name, md5, bytes}]. Returns the status; poll downloadStatus() for progress.
+ */
+export async function startDownload(dir, files) {
+  return tauriInvoke('start_download', { dir, files });
+}
+
+/** The state of the current or last download: {running, files_total, files_done, bytes_total, bytes_done, current, skipped, failed, cancelled}. */
+export async function downloadStatus() {
+  return tauriInvoke('download_status');
+}
+
+/** Stop the running download (the partial file is resumed next time). */
+export async function cancelDownload() {
+  return tauriInvoke('cancel_download');
+}
