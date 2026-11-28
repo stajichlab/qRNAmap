@@ -140,8 +140,9 @@ test('the download script (curl) downloads and MD5-checks each file, skips finis
   assert.equal(md5(join(out, 'SRRX_2.fastq.gz')), run.files[1].md5);
   assert.equal(existsSync(join(out, 'SRRX_2.fastq.gz.part')), false);
   assert.match(runScript(join(dir, 'download.sh'), [out], { METHOD: 'curl' }), /SRRX_1\.fastq\.gz \(already here\)/);
-  // METHOD=auto without aria2c on the PATH is curl.
-  assert.match(runScript(join(dir, 'download.sh'), [out]), /ENA files with curl/);
+  // METHOD=auto: aria2c when the system has it, else curl.
+  const systemAria = ['/usr/local/bin/aria2c', '/usr/bin/aria2c', '/bin/aria2c'].some((p) => existsSync(p));
+  assert.match(runScript(join(dir, 'download.sh'), [out]), systemAria ? /ENA files with aria2c/ : /ENA files with curl/);
   const bad = sra.downloadScript([{ ...run, files: [{ ...run.files[0], name: 'BAD_1.fastq.gz', md5: '0'.repeat(32) }, { ...run.files[1], name: 'BAD_2.fastq.gz' }] }]);
   writeFileSync(join(dir, 'bad.sh'), bad);
   assert.throws(() => runScript(join(dir, 'bad.sh'), [out], { METHOD: 'curl' }), /FAIL BAD_1\.fastq\.gz: MD5 does not match/);
