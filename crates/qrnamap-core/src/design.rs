@@ -103,6 +103,11 @@ impl Design {
         &self.terms
     }
 
+    /// The operators: `ops()[i]` (`+`, `:` or `*`) joins `terms()[i]` and `terms()[i + 1]`.
+    pub fn ops(&self) -> &[char] {
+        &self.ops
+    }
+
     /// R formula text. `+` is written with spaces (`~ a + b`); `:` and `*` are written
     /// without (`a:b`, `a*b`). Only validated names and `~ + : *` appear.
     pub fn to_r(&self) -> String {
