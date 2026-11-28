@@ -18,6 +18,8 @@ jobs:
         run: pixi run test
       - name: WASM check
         run: pixi run wasm-check
+      - name: DESeq2 port under wasm32 (fixtures through pkg-node)
+        run: pixi run build-wasm-node && pixi run node --test crates/qrnamap-wasm/tests/deseq.test.mjs
       - name: Vendor check
         run: |
           bash scripts/check-vendor.sh "$PWD/site/vendor/kallisto"

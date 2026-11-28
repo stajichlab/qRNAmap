@@ -230,13 +230,33 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
       <div id="de-section">
         <h3>Differential expression &amp; volcano plot</h3>
         <p class="small" id="de-comparison-label"></p>
+        <div id="de-method-box" hidden>
+          <p class="field-row" id="de-method-choice">
+            <span>Method:</span>
+            <label><input type="radio" name="de-method" value="screen" checked> Quick screen (moderated t on log2 counts)</label>
+            <label><input type="radio" name="de-method" value="rust"> DESeq2 method (Rust port, in this browser)</label>
+            <label id="de-method-r" hidden><input type="radio" name="de-method" value="deseq2"> DESeq2 (R)</label>
+          </p>
+          <div id="de-rust-box" hidden>
+            <p class="field-row">
+              <label for="de-design">Design</label>
+              <input id="de-design" type="text" size="26" spellcheck="false" autocomplete="off">
+              <label for="de-factor">compare</label>
+              <select id="de-factor"></select>
+              <select id="de-level" aria-label="numerator level"></select>
+              <span>vs</span>
+              <select id="de-reference" aria-label="reference level"></select>
+              <button id="de-run-rust" type="button">Run DESeq2 method</button>
+            </p>
+            <p class="small">The DESeq2 method fits DESeq2's negative binomial model (DESeq2 1.50.2 defaults) in this browser. The design can
+              add factors and numeric columns of the sheet with <code>+</code>, <code>:</code> and <code>*</code>; the comparison is between two
+              levels of a factor in it.</p>
+            <p id="de-rust-status" class="small" role="status" aria-live="polite"></p>
+          </div>
+        </div>
         <div id="de-r-box" hidden>
           <p class="field-row">
             <button id="de-run-r" type="button">Run DESeq2 (R) on this computer</button>
-            <span id="de-method-choice" hidden>
-              <label><input type="radio" name="de-method" value="screen" checked> Quick screen</label>
-              <label><input type="radio" name="de-method" value="deseq2"> DESeq2 (R)</label>
-            </span>
           </p>
           <p id="de-r-status" class="small" role="status" aria-live="polite"></p>
         </div>

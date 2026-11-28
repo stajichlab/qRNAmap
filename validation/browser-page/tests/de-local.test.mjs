@@ -156,7 +156,9 @@ test('desktop app: "Run DESeq2 (R)" shows DESeq2 results next to the quick scree
   await page.waitForSelector('#de-r-box:not([hidden])');
   await page.waitForFunction(() => /R with DESeq2 1\.50\.2 found/.test(document.getElementById('de-r-status').textContent));
   assert.match(await page.textContent('#de-comparison-label'), /Method: quick screen/);
-  assert.equal(await page.isHidden('#de-method-choice'), true);
+  // The method choice offers the quick screen and the DESeq2 method (Rust); "DESeq2 (R)" appears after an R run.
+  assert.equal(await page.isVisible('#de-method-choice'), true);
+  assert.equal(await page.isHidden('#de-method-r'), true);
 
   await page.click('#de-run-r');
   await page.waitForFunction(() => /genes at padj < 0\.05/.test(document.getElementById('de-r-status').textContent));
@@ -167,7 +169,8 @@ test('desktop app: "Run DESeq2 (R)" shows DESeq2 results next to the quick scree
   assert.match(call.samples_tsv, /^sample\tfastq1\tfastq2\tcondition\n/);
   assert.match(await page.textContent('#de-r-status'), /2 genes at padj < 0\.05 of 3\. All outputs .* \/tmp\/qrnamap_desktop\/deseq2-1/);
   assert.match(await page.textContent('#de-comparison-label'), /Method: DESeq2 1\.50\.2 \(R on this computer\)/);
-  assert.match(await page.textContent('#volcano-summary'), /1 upregulated, 1 downregulated, 1 unchanged out of 3 genes/);
+  assert.equal(await page.isVisible('#de-method-r'), true);
+  assert.match(await page.textContent('#volcano-summary'), /1 upregulated, 1 downregulated, 0 unchanged, 1 without padj \(filtered, outliers or all zero\) out of 3 genes/);
   const tsv = await page.evaluate(() => window.qrnamapResults.getDeTsv());
   assert.match(tsv, /gene-ATP6\t[^\n]*\tNA\tno\n/, 'an NA padj is written as NA and is not significant');
 
@@ -186,7 +189,10 @@ test('desktop app without R and DESeq2: the button is off and the message says h
   assert.deepEqual(errors, []);
 });
 
-test('in a browser (not the desktop app) there is no DESeq2 button', async (t) => {
+test('in a browser (not the desktop app) there is no DESeq2 (R) button, and the DESeq2 method (Rust) is offered', async (t) => {
   const { page } = await runFourSamples(t);
   assert.equal(await page.isHidden('#de-r-box'), true);
+  assert.equal(await page.isVisible('#de-method-choice'), true);
+  assert.equal(await page.isHidden('#de-method-r'), true);
+  assert.equal(await page.locator('input[name="de-method"][value="rust"]').count(), 1);
 });

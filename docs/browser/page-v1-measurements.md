@@ -544,3 +544,32 @@ built in the page (`?prebuilt=0`: NCBI download, transcripts, kallisto.wasm inde
   `Access-Control-Allow-Origin`.
 - Not measured: Firefox, WebKit, other networks, a cold S3 cache against a warm one (the 3.3 s and 7.8 s runs may be first
   fetches), the live origin (needs `https://qrnamap.fungalgenomes.org` in the bucket CORS rule).
+
+## Differential expression: the DESeq2 method (Rust port) and the quick screen (2026-11-28)
+
+`node validation/browser-page/measure/deseq_timing.mjs --engines chromium --reps 2` on the laptop (Apple silicon), the built
+site served locally. Raw rows: `validation/browser-page/measure/results/deseq_timing_chromium.tsv`.
+
+- **Data:** simulated negative binomial counts, seeded. Two groups of m/2 samples, gene means log-uniform from 1 to
+  5,000, dispersion 0.05 + 1/mean, 10% of genes changed 2-fold, size factors from 0.7 to 1.4.
+- **DESeq2 method:** the Rust port in `site/analyze/de-worker.js`, as the page runs it. The time is the fit in the
+  worker; loading the WebAssembly is not included, and the worker message and JSON add under 10 ms.
+- **Quick screen:** `de-stats.js` on the main thread.
+
+Chromium, the faster of 2 runs:
+
+| genes × samples | DESeq2 method | quick screen | genes at padj < 0.05: DESeq2 method / quick screen |
+|---|---|---|---|
+| 6,000 × 6 | 0.16 s | 0.02 s | 294 / 17 |
+| 6,000 × 24 | 0.34 s | 0.04 s | 479 / 488 |
+| 6,000 × 48 | 0.63 s | 0.08 s | 596 / 590 |
+| 12,000 × 6 | 0.32 s | 0.04 s | 539 / 32 |
+| 12,000 × 24 | 0.69 s | 0.09 s | 996 / 964 |
+| 12,000 × 48 | 1.22 s | 0.16 s | 1,073 / 1,039 |
+
+- **Speed:** the DESeq2 method is about 8 times slower than the screen, and still under 1.3 s at 12,000 genes × 48
+  samples, with the page responsive because the fit runs in the worker.
+- **Calls with 3 per group:** the screen finds a small fraction of the changed genes (17 of the 294 the DESeq2 method
+  calls). With 12 or more per group the two methods call similar numbers. The 24- and 48-sample runs include DESeq2's
+  outlier-replacement path, since each group has 7 or more samples.
+- **Firefox and WebKit:** not yet measured, because those browsers are not installed on the laptop.
