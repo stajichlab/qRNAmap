@@ -299,6 +299,33 @@ test('results step unlocks after run: mapping summary, count table, alias search
   assert.equal(roundTrip.ok, true);
   assert.equal(roundTrip.samples.length, 3);
 
+  // 6. DE method choice: the DESeq2 method (Rust port, in a worker) next to the quick screen.
+  assert.match(await page.textContent('#de-comparison-label'), /Method: quick screen/);
+  assert.equal(await page.isHidden('#de-rust-box'), true);
+  await page.check('input[name="de-method"][value="rust"]');
+  assert.equal(await page.isVisible('#de-rust-box'), true);
+  assert.match(await page.textContent('#de-comparison-label'), /not run yet/);
+  assert.equal(await page.inputValue('#de-design'), '~ condition');
+  assert.equal(await page.inputValue('#de-factor'), 'condition');
+  assert.equal(await page.inputValue('#de-level'), 'trt');
+  assert.equal(await page.inputValue('#de-reference'), 'ctl');
+  // A design naming a column the sheet does not have is refused with the parser's message.
+  await page.fill('#de-design', '~ nosuch');
+  await page.click('#de-run-rust');
+  await page.waitForFunction(() => /could not run: design/.test(document.getElementById('de-rust-status').textContent), null, { timeout: WAIT_MS });
+  await page.fill('#de-design', '~ condition');
+  await page.click('#de-run-rust');
+  await page.waitForFunction(() => /DESeq2 method: [\d,]+ genes at padj < 0\.05|stopped/.test(document.getElementById('de-rust-status').textContent), null, { timeout: WAIT_MS });
+  const rustStatus = await page.textContent('#de-rust-status');
+  // One control against two treated tiny previews: the fit runs and calls nothing.
+  assert.match(rustStatus, /^DESeq2 method: 0 genes at padj < 0\.05 of \d+, in [\d.]+ s\..*preview counts/);
+  assert.match(await page.textContent('#de-comparison-label'), /Method: DESeq2 method \(Rust port of DESeq2 1\.50\.2 defaults\), on preview counts/);
+  assert.equal(await page.locator('#volcano-container svg').count(), 1, 'volcano of the DESeq2-method rows');
+  // Back to the quick screen.
+  await page.check('input[name="de-method"][value="screen"]');
+  assert.match(await page.textContent('#de-comparison-label'), /Method: quick screen/);
+  assert.equal(await page.isHidden('#de-rust-box'), true);
+
   assert.deepEqual(errors, []);
 });
 

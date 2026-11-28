@@ -893,35 +893,165 @@ export function createResultsStep({ $, app, shell }) {
 
   let currentDeResults = [];
   let currentContrast = null;
-  // Desktop app: DESeq2 run through R on this computer, next to the page's quick screen.
+  // The quick screen (de-stats.js) runs on every new count table. The DESeq2 method (the Rust port, in a worker) and, in
+  // the desktop app, DESeq2 in R run on request; the radio buttons choose which rows the volcano and the table show.
   let screenDeResults = [];
-  let deseq2Results = null; // rows, or null before a run
+  let deseq2Results = null; // R rows, or null before a run
   let deseq2Label = '';
   let deseq2Check = null; // a promise of check_deseq2, asked once
+  let rustRun = null; // {rows, label, called, total} of the last DESeq2-method run on these counts, or null
+  let deSamples = []; // the done samples of the current counts
+  let rustWorker = null;
+  let rustRequestId = 0;
+
+  const deMethod = () => document.querySelector('input[name="de-method"]:checked')?.value || 'screen';
 
   /** The comparison label, with the method that made the rows on screen. */
   function deLabel() {
     if (!currentContrast) return '';
+    const method = deMethod();
+    if (method === 'rust' && rustRun) return `${rustRun.label}.`;
     const what = `Comparison: "${currentContrast.level}" vs "${currentContrast.reference}" (~ ${currentContrast.factor})`;
-    const method = document.querySelector('input[name="de-method"]:checked')?.value === 'deseq2' && deseq2Results
-      ? deseq2Label : 'quick screen (moderated t-test on log2 counts; not DESeq2)';
-    return `${what}. Method: ${method}.`;
+    if (method === 'rust') return `${what}. Method: DESeq2 method (Rust port), not run yet: choose the design and comparison, then Run.`;
+    const label = method === 'deseq2' && deseq2Results ? deseq2Label : 'quick screen (moderated t-test on log2 counts; not DESeq2)';
+    return `${what}. Method: ${label}.`;
   }
 
   function showDeMethod() {
-    const useR = document.querySelector('input[name="de-method"]:checked')?.value === 'deseq2' && deseq2Results;
-    currentDeResults = useR ? deseq2Results : screenDeResults;
+    const method = deMethod();
+    currentDeResults = method === 'deseq2' && deseq2Results ? deseq2Results
+      : method === 'rust' ? (rustRun?.rows || []) : screenDeResults;
+    if ($('de-rust-box')) $('de-rust-box').hidden = method !== 'rust';
     const labelEl = $('de-comparison-label');
     if (labelEl) labelEl.textContent = deLabel();
+    if (!currentDeResults.length) {
+      if ($('volcano-container')) $('volcano-container').innerHTML = method === 'rust'
+        ? '<p class="qc-message">Run the DESeq2 method to see its volcano plot.</p>' : '';
+      if ($('volcano-summary')) $('volcano-summary').textContent = '';
+    }
     updateVolcanoPlot();
   }
+
+  /** Factor columns of the samples (not ":numeric") with at least two values, and their values in sheet order. */
+  function factorColumns(samples) {
+    const keys = Object.keys(samples[0]?.covariates || {}).filter((k) => !k.endsWith(':numeric'));
+    const out = [];
+    for (const k of keys) {
+      const values = [...new Set(samples.map((x) => String(x.covariates?.[k] ?? '').trim()).filter(Boolean))];
+      if (values.length >= 2) out.push({ name: k, values });
+    }
+    return out;
+  }
+
+  /** Replace a select's options with `values` (as text, never as HTML). */
+  function setOptions(select, values) {
+    select.replaceChildren(...values.map((v) => { const o = document.createElement('option'); o.textContent = v; o.value = v; return o; }));
+  }
+
+  function fillLevels(factor) {
+    const col = factorColumns(deSamples).find((c) => c.name === factor);
+    setOptions($('de-level'), col?.values || []);
+    setOptions($('de-reference'), col?.values || []);
+    if (col && col.values.length >= 2) {
+      $('de-reference').value = col.values[0];
+      $('de-level').value = col.values[1];
+    }
+  }
+
+  /** Set up the DESeq2-method controls for new counts: the factor list, levels and a default design `~ factor`. */
+  function setupRustBox() {
+    const cols = factorColumns(deSamples);
+    const factorSel = $('de-factor');
+    if (!factorSel) return;
+    setOptions(factorSel, cols.map((c) => c.name));
+    const start = currentContrast?.factor && cols.some((c) => c.name === currentContrast.factor) ? currentContrast.factor : cols[0]?.name;
+    if (start) factorSel.value = start;
+    fillLevels(factorSel.value);
+    $('de-design').value = factorSel.value ? `~ ${factorSel.value}` : '';
+    $('de-rust-status').textContent = '';
+  }
+
+  $('de-factor')?.addEventListener('change', () => {
+    const design = $('de-design');
+    // Keep a design the user wrote; replace the default one-factor design.
+    if (/^~\s*[A-Za-z][A-Za-z0-9_.]*\s*$/.test(design.value)) design.value = `~ ${$('de-factor').value}`;
+    fillLevels($('de-factor').value);
+  });
+
+  /** Rows from the worker's JSON: NA (null) becomes NaN, as for the R results, so a missing padj never passes a cutoff. */
+  const rustRows = (rows) => rows.map((r) => {
+    const n = (v) => (v === null || v === undefined ? NaN : v);
+    return { gene: r.gene, baseMean: n(r.baseMean), log2FoldChange: n(r.log2FoldChange), lfcSE: n(r.lfcSE), stat: n(r.stat), pvalue: n(r.pvalue), padj: n(r.padj) };
+  });
+
+  /** Run the Rust port of DESeq2 in the worker. Resolves to {result, ms}. */
+  function runRustDeseq(request) {
+    rustWorker = rustWorker || new Worker(new URL('de-worker.js?v=__BUILD__', import.meta.url), { type: 'module' });
+    const id = ++rustRequestId;
+    return new Promise((resolve, reject) => {
+      const onMessage = (e) => {
+        if (e.data?.id !== id) return;
+        rustWorker.removeEventListener('message', onMessage);
+        resolve(e.data);
+      };
+      rustWorker.addEventListener('message', onMessage);
+      rustWorker.addEventListener('error', (e) => reject(new Error(e.message || 'the DESeq2 worker failed')), { once: true });
+      rustWorker.postMessage({ id, ...request });
+    });
+  }
+
+  $('de-run-rust')?.addEventListener('click', async () => {
+    const button = $('de-run-rust');
+    const status = $('de-rust-status');
+    const factor = $('de-factor').value;
+    const level = $('de-level').value;
+    const reference = $('de-reference').value;
+    const design = $('de-design').value.trim();
+    if (!factor || level === reference) {
+      status.textContent = 'Choose two different levels to compare.';
+      return;
+    }
+    const preview = !app.state?.preview?.full;
+    button.disabled = true;
+    status.textContent = 'Running the DESeq2 method…';
+    try {
+      const { result, ms } = await runRustDeseq({ counts_tsv: getCountsTsv(), samples_tsv: getSamplesTsv(), design, contrast: `${factor},${level},${reference}` });
+      if (!result.ok) {
+        rustRun = null;
+        status.textContent = result.kind === 'unsupported'
+          ? `The DESeq2 method stopped: ${result.error}.`
+          : `The DESeq2 method could not run: ${result.error}`;
+      } else {
+        const rows = rustRows(result.rows);
+        const called = rows.filter((x) => x.padj < 0.05).length;
+        const d = result.diagnostics;
+        const label = `Comparison: "${level}" vs "${reference}" (${result.design}). Method: ${result.method}${preview ? ', on preview counts' : ''}`;
+        rustRun = { rows, label, called, total: rows.length };
+        const extra = [];
+        if (d.optim_rows.length) extra.push(`${d.optim_rows.length} genes fit by a fallback optimizer whose estimates can differ slightly from DESeq2's`);
+        if (d.replaced.length) extra.push(`${d.replaced.length} genes with outlier counts replaced and refit`);
+        if (d.cooks_flagged.length) extra.push(`${d.cooks_flagged.length} genes with a count outlier (p-value NA)`);
+        if (d.filtered) extra.push(`${d.filtered} low-count genes filtered (padj NA)`);
+        const notes = (result.notes || []).filter((n) => /interaction/.test(n));
+        status.textContent = `DESeq2 method: ${called.toLocaleString()} genes at padj < 0.05 of ${rows.length.toLocaleString()}, in ${(ms / 1000).toFixed(1)} s.` +
+          (extra.length ? ` ${extra.join('; ')}.` : '') + (notes.length ? ` Note: ${notes.join('; ')}.` : '') +
+          (preview ? ' These are preview counts (the first reads of each sample), not final results.' : '');
+      }
+    } catch (error) {
+      rustRun = null;
+      status.textContent = `The DESeq2 method did not run: ${error?.message || error}`;
+    } finally {
+      button.disabled = false;
+      showDeMethod();
+    }
+  });
 
   /** Desktop app only: show the "Run DESeq2 (R)" box and say whether R with DESeq2 was found. */
   function setupDeseq2Box() {
     const box = $('de-r-box');
     if (!box || !isTauri() || !currentContrast) { if (box) box.hidden = true; return; }
     box.hidden = false;
-    $('de-method-choice').hidden = !deseq2Results;
+    $('de-method-r').hidden = !deseq2Results;
     const button = $('de-run-r');
     const status = $('de-r-status');
     deseq2Check = deseq2Check || checkDeseq2().catch((e) => ({ available: false, detail: e?.message || String(e) }));
@@ -949,7 +1079,7 @@ export function createResultsStep({ $, app, shell }) {
       const called = deseq2Results.filter((x) => x.padj < 0.05).length;
       status.textContent = `DESeq2 ${r.deseq2_version}: ${called.toLocaleString()} genes at padj < 0.05 of ${deseq2Results.length.toLocaleString()}. ` +
         `All outputs (results, normalized counts, VST) are in ${r.out_dir}.${preview ? ' These are preview counts (the first reads of each sample), not final results.' : ''}`;
-      $('de-method-choice').hidden = false;
+      $('de-method-r').hidden = false;
       document.querySelector('input[name="de-method"][value="deseq2"]').checked = true;
       showDeMethod();
     } catch (error) {
@@ -973,9 +1103,11 @@ export function createResultsStep({ $, app, shell }) {
     const nUp = currentDeResults.filter((r) => r.padj <= padjCutoff && r.log2FoldChange >= fcCutoff).length;
     const nDown = currentDeResults.filter((r) => r.padj <= padjCutoff && r.log2FoldChange <= -fcCutoff).length;
     const nTested = currentDeResults.length;
+    // DESeq2 leaves padj NA for genes it filtered (low counts), flagged as count outliers or found all zero.
+    const nNa = currentDeResults.filter((r) => !Number.isFinite(r.padj)).length;
 
     if (summaryEl) {
-      summaryEl.textContent = `Significant (|log2 FC| \u2265 ${fcCutoff.toFixed(1)}, padj \u2264 ${padjCutoff}): ${nUp} upregulated, ${nDown} downregulated, ${nTested - nUp - nDown} unchanged out of ${nTested.toLocaleString()} genes.`;
+      summaryEl.textContent = `Significant (|log2 FC| \u2265 ${fcCutoff.toFixed(1)}, padj \u2264 ${padjCutoff}): ${nUp} upregulated, ${nDown} downregulated, ${nTested - nUp - nDown - nNa} unchanged${nNa ? `, ${nNa.toLocaleString()} without padj (filtered, outliers or all zero)` : ''} out of ${nTested.toLocaleString()} genes.`;
     }
   }
 
@@ -995,6 +1127,7 @@ export function createResultsStep({ $, app, shell }) {
       currentDeResults = [];
       currentContrast = null;
       if ($('de-r-box')) $('de-r-box').hidden = true;
+      if ($('de-method-box')) $('de-method-box').hidden = true;
       return;
     }
 
@@ -1006,6 +1139,7 @@ export function createResultsStep({ $, app, shell }) {
       currentDeResults = [];
       currentContrast = null;
       if ($('de-r-box')) $('de-r-box').hidden = true;
+      if ($('de-method-box')) $('de-method-box').hidden = true;
       return;
     }
 
@@ -1017,6 +1151,11 @@ export function createResultsStep({ $, app, shell }) {
     screenDeResults = computeDifferentialExpression(matrixTsv, doneSamples, currentContrast);
     // New counts: a DESeq2 run of earlier counts no longer applies.
     deseq2Results = null;
+    rustRun = null;
+    deSamples = doneSamples;
+    if ($('de-method-box')) $('de-method-box').hidden = false;
+    if ($('de-method-r')) $('de-method-r').hidden = true;
+    setupRustBox();
     const screenRadio = document.querySelector('input[name="de-method"][value="screen"]');
     if (screenRadio) screenRadio.checked = true;
     if ($('de-r-status')) $('de-r-status').textContent = '';

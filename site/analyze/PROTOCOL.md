@@ -118,3 +118,19 @@ Samples with an error are in the list with status `error`. Step 2 is marked done
 
 - The samples step opens when the index is ready (`completeStep('genome')`) and locks again when the genome is cleared (`resetFrom('genome')`).
 - After a run with at least one counted sample, step 2 is marked done with `markDone('samples')`. Step 3 stays locked until Task 7 builds it.
+
+## The DESeq2 worker (`site/analyze/de-worker.js`)
+
+A second module worker, started by `results.js` on the first "Run DESeq2 method" and kept for later runs. It runs
+the Rust port of DESeq2 (`deseq` in qrnamap-wasm, from `qrnamap_core::deseq`) and nothing else.
+
+- **Page to worker:** `{id, counts_tsv, samples_tsv, design, contrast}`.
+  - `counts_tsv`: the matrix TSV of the results step.
+  - `samples_tsv`: the sheet `getSamplesTsv` writes; numeric columns end in `:numeric`.
+  - `design`: a formula such as `~ batch + condition`.
+  - `contrast`: `factor,level,reference`.
+- **Worker to page:** `{id, result, ms}`.
+  - `result`: the JSON of `deseq`, either `{ok: true, method, design, contrast, coefficients, rows, diagnostics, notes}`
+    or `{ok: false, kind: "input" | "unsupported" | "crash", error}`.
+  - In `rows`, an NA value (filtered, a count outlier or all zero) is `null`; the page turns it into NaN.
+  - `ms` is the time of the fit.

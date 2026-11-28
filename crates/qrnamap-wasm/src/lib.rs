@@ -428,6 +428,156 @@ pub fn de_command_native(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Differential expression: the Rust port of DESeq2
+
+fn num(v: f64) -> Value {
+    if v.is_finite() {
+        json!(v)
+    } else {
+        Value::Null
+    }
+}
+
+/// Run the Rust port of DESeq2 (`qrnamap_core::deseq`, DESeq2 1.50.2 defaults) on a count matrix and a sample sheet.
+/// Request JSON: `{counts_tsv, samples_tsv, design, contrast}`: the matrix TSV the page assembles, the sample sheet
+/// (as `getSamplesTsv` writes it; numeric columns end in `:numeric`), a design formula (`~ condition`, `~ batch +
+/// condition`, ...) and `factor,level,reference`. Matrix columns are matched to sheet samples by name.
+///
+/// Returns JSON and does not throw. On success `{ok: true, method, coefficients, rows: [{gene, baseMean,
+/// log2FoldChange, lfcSE, stat, pvalue, padj}], diagnostics: {...}, notes: [text]}` (NA is null); on failure
+/// `{ok: false, kind: "input"|"unsupported", error}`: "unsupported" is something DESeq2 does that the port does not (the
+/// message names the R engine).
+pub fn deseq_native(request_json: &str) -> String {
+    let fail = |kind: &str, error: String| json!({"ok": false, "kind": kind, "error": error}).to_string();
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return fail("input", format!("bad request: {e}")),
+    };
+    let field = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    let matrix = match parse_matrix_tsv(field("counts_tsv")) {
+        Ok(m) => m,
+        Err(e) => return fail("input", e),
+    };
+    let sheet = match SampleSheet::parse(field("samples_tsv")) {
+        Ok(s) => s,
+        Err(errs) => {
+            return fail("input", errs.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("; "))
+        }
+    };
+    let design = match qrnamap_core::design::Design::parse(field("design"), &sheet.columns) {
+        Ok(d) => d,
+        Err(e) => return fail("input", format!("design: {e}")),
+    };
+    let contrast = match qrnamap_core::design::Contrast::parse(field("contrast"), &sheet.columns) {
+        Ok(c) => c,
+        Err(e) => return fail("input", format!("contrast: {e}")),
+    };
+    if !design.terms().contains(&contrast.factor) {
+        return fail("input", format!("the contrast factor {} is not in the design", contrast.factor));
+    }
+    // Sheet rows in matrix column order.
+    let mut rows = Vec::with_capacity(matrix.samples.len());
+    for name in &matrix.samples {
+        match sheet.samples.iter().find(|s| s.name == *name) {
+            Some(s) => rows.push(s),
+            None => return fail("input", format!("sample {name} of the count matrix is not in the sample sheet")),
+        }
+    }
+    use qrnamap_core::deseq::model_matrix::{model_matrix, Values, Variable};
+    let vars: Vec<Variable> = sheet
+        .columns
+        .iter()
+        .map(|(name, t)| {
+            let raw: Vec<String> = rows.iter().map(|s| s.covariates.get(name).cloned().unwrap_or_default()).collect();
+            let values = match t {
+                ColType::Numeric => Values::Numeric(raw.iter().map(|v| v.trim().parse().unwrap_or(f64::NAN)).collect()),
+                ColType::Factor => Values::Factor(raw.iter().map(|v| v.trim().to_string()).collect()),
+            };
+            Variable { name: name.clone(), values }
+        })
+        .collect();
+    let mm = match model_matrix(&design, &vars, Some((&contrast.factor, &contrast.reference))) {
+        Ok(mm) => mm,
+        Err(e) => return deseq_error(e),
+    };
+    let data: Vec<Vec<f64>> = matrix.counts.iter().map(|r| r.iter().map(|&c| c as f64).collect()).collect();
+    let counts = qrnamap_core::deseq::linalg::Mat::from_rows(&data);
+    let c = qrnamap_core::deseq::pipeline::Contrast {
+        factor: contrast.factor.clone(),
+        numerator: contrast.level.clone(),
+        denominator: contrast.reference.clone(),
+    };
+    let r = match qrnamap_core::deseq::pipeline::deseq(&counts, &mm, &c) {
+        Ok(r) => r,
+        Err(e) => return deseq_error(e),
+    };
+    let genes_where = |flags: &[bool]| -> Vec<&str> {
+        flags.iter().enumerate().filter(|(_, &f)| f).map(|(i, _)| matrix.genes[i].as_str()).collect()
+    };
+    let filtered: Vec<bool> = (0..r.pvalue.len()).map(|i| !r.pvalue[i].is_nan() && r.padj[i].is_nan()).collect();
+    let out_rows: Vec<Value> = (0..matrix.genes.len())
+        .map(|i| {
+            json!({
+                "gene": matrix.genes[i],
+                "baseMean": num(r.base_mean[i]),
+                "log2FoldChange": num(r.log2_fold_change[i]),
+                "lfcSE": num(r.lfc_se[i]),
+                "stat": num(r.stat[i]),
+                "pvalue": num(r.pvalue[i]),
+                "padj": num(r.padj[i]),
+            })
+        })
+        .collect();
+    let interaction = design.ops().iter().any(|&o| o == ':' || o == '*');
+    let mut notes = r.notes.clone();
+    if interaction {
+        notes.push(format!(
+            "the design has an interaction: the contrast is the effect of {} at the reference levels of the other factors",
+            contrast.factor
+        ));
+    }
+    json!({
+        "ok": true,
+        "method": "DESeq2 method (Rust port of DESeq2 1.50.2 defaults)",
+        "design": design.to_r(),
+        "contrast": [contrast.factor, contrast.level, contrast.reference],
+        "coefficients": r.coefficients,
+        "rows": out_rows,
+        "diagnostics": {
+            "samples": matrix.samples,
+            "size_factors": r.size_factors.iter().map(|&v| num(v)).collect::<Vec<_>>(),
+            "trend": {"asymptDisp": r.trend.asympt_disp, "extraPois": r.trend.extra_pois},
+            "var_log_disp_ests": num(r.var_log_disp_ests),
+            "disp_prior_var": num(r.disp_prior_var),
+            "disp_prior_var_path": match r.prior_path {
+                qrnamap_core::deseq::prior_table::PriorPath::Trigamma => "trigamma",
+                qrnamap_core::deseq::prior_table::PriorPath::Simulation => "simulation",
+            },
+            "cooks_cutoff": num(r.cooks_cutoff),
+            "filter_theta": num(r.filtering.theta[r.filtering.j]),
+            "filter_threshold": num(r.filtering.threshold),
+            "genes": matrix.genes.len(),
+            "genes_all_zero": r.all_zero.iter().filter(|&&z| z).count(),
+            "disp_outliers": genes_where(&r.disp_outlier),
+            "optim_rows": genes_where(&r.optim_row),
+            "cooks_flagged": genes_where(&r.cooks_flagged),
+            "replaced": genes_where(&r.replaced),
+            "filtered": filtered.iter().filter(|&&f| f).count(),
+        },
+        "notes": notes,
+    })
+    .to_string()
+}
+
+fn deseq_error(e: qrnamap_core::deseq::DeseqError) -> String {
+    let kind = match e {
+        qrnamap_core::deseq::DeseqError::Input(_) => "input",
+        qrnamap_core::deseq::DeseqError::Unsupported(_) => "unsupported",
+    };
+    json!({"ok": false, "kind": kind, "error": e.to_string()}).to_string()
+}
+
+// ---------------------------------------------------------------------------------------------
 // Sample sheet
 
 /// Check a sample sheet with the core parser, and refuse the sample names that the command-line
@@ -555,6 +705,12 @@ pub fn kallisto_args(request_json: &str) -> Result<String, String> {
 #[wasm_bindgen]
 pub fn de_command(sheet_name: &str, counts_name: &str, design: &str, contrast: &str) -> String {
     de_command_native(sheet_name, counts_name, design, contrast)
+}
+
+/// The Rust port of DESeq2. Returns JSON and does not throw. See `deseq_native`.
+#[wasm_bindgen]
+pub fn deseq(request_json: &str) -> String {
+    deseq_native(request_json)
 }
 
 /// Validate a sample sheet. Returns JSON and does not throw.

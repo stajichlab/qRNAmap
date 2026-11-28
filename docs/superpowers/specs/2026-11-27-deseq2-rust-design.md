@@ -158,7 +158,11 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
    contrasts, Cook's flagging and the two-group exception, independent filtering; full results within tolerance on every
    fixture except the ≥ 7 replicate one (which must stop with the message).
 5. Cook's replacement and refit; the ≥ 7 replicate fixture.
-6. WebAssembly and the page (worker, formula box, contrast choosers, NA handling, notes); browser tests; speed.
+6. WebAssembly and the page (worker, formula box, contrast choosers, NA handling, notes); browser tests; speed. Done 2026-11-28:
+   the page offers the quick screen and the DESeq2 method (Rust, in `de-worker.js`), and in the desktop app DESeq2 in
+   R. The wasm32 build matches DESeq2 on every fixture within the tolerances (`crates/qrnamap-wasm/tests/deseq.test.mjs`,
+   in CI). Chromium timings are 0.16 s to 1.2 s for 6,000 to 12,000 genes × 6 to 48 samples
+   (`docs/browser/page-v1-measurements.md`); Firefox and WebKit are pending.
 7. `qrnamap de --engine rust`; full validation on the HPCC; results in `validation/de/README.md`. Then the owner decides
    whether the page drops the "screen" wording and whether the CLI default changes.
 
