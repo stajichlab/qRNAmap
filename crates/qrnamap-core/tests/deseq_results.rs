@@ -9,8 +9,8 @@
 //! - padj < 0.05 calls: every discordant gene must have both padj within 1e-3 of 0.05.
 //!
 //! Rows DESeq2 refit with `optim` are a documented divergence (the port's fallback is not R's L-BFGS-B): their
-//! differences are printed, not failed. The two fixtures the port must refuse (a failed parametric trend; a cell with 7
-//! or more samples) must stop with an `Unsupported` error.
+//! differences are printed, not failed. The fixture with a failed parametric trend must stop with an `Unsupported`
+//! error. In the 7 vs 7 fixture DESeq2 replaces outlier counts and refits: the replaced set must match exactly.
 
 use qrnamap_core::deseq::glm::optim_objective;
 use qrnamap_core::deseq::linalg::Mat;
@@ -120,7 +120,7 @@ fn deseq_matches_deseq2_on_every_fixture() {
     let mut all_failures = Vec::new();
     for f in fixtures() {
         let (res, counts, x) = run(&f);
-        if f.name == "sim_trend_fails" || f.name == "yeast_7v7_outliers" {
+        if f.name == "sim_trend_fails" {
             match res {
                 Err(DeseqError::Unsupported(msg)) => report.push(format!("{:24} stops as it must: {msg}", f.name)),
                 other => panic!("{}: expected the port to stop, got {:?}", f.name, other.map(|_| "a result")),
@@ -244,13 +244,20 @@ fn deseq_matches_deseq2_on_every_fixture() {
                 }
             }
         }
+        let replace_want: Vec<bool> = if f.genes[0].iter().any(|h| h == "replace") { f.flags("replace") } else { vec![false; gene_names.len()] };
+        for i in 0..gene_names.len() {
+            if replace_want[i] != r.replaced[i] {
+                fail.push(format!("{}: replaced R {} Rust {}", gene_names[i], replace_want[i], r.replaced[i]));
+            }
+        }
+        let n_replaced = r.replaced.iter().filter(|&&b| b).count();
         let flagged_want = f.runf("n_cooks_flagged") as usize;
         if flagged_r != flagged_want {
             fail.push(format!("Cook's-flagged genes R {flagged_want} Rust {flagged_r}"));
         }
         let calls = r.padj.iter().filter(|&&q| q < 0.05).count();
         report.push(format!(
-            "{:24} padj<0.05 {calls:4} (R {}), discordant {discordant}; worst rel disp {worst_disp:.1e}, |Δβ|/SE {worst_b:.1e}, -log10 p {worst_p:.1e}; optim rows {} (max |Δ|/SE {optim_diff:.1e}, objective better by up to {optim_gain:.1e}); Cook's-flagged {flagged_r}",
+            "{:24} padj<0.05 {calls:4} (R {}), discordant {discordant}; worst rel disp {worst_disp:.1e}, |Δβ|/SE {worst_b:.1e}, -log10 p {worst_p:.1e}; optim rows {} (max |Δ|/SE {optim_diff:.1e}, objective better by up to {optim_gain:.1e}); Cook's-flagged {flagged_r}, replaced {n_replaced}",
             f.name,
             f.run["n_padj_0.05"],
             r.optim_row.iter().filter(|&&o| o).count()
