@@ -137,11 +137,40 @@ const fileArg = (name, buffer) => ({ name, mimeType: 'application/octet-stream',
 test('the menu lists the catalog, RefSeq first, and the search filters it', async (t) => {
   const { page, errors } = await open(t);
   const groups = await page.$$eval('#genome-menu optgroup', (gs) => gs.map((g) => `${g.label}:${g.children.length}`));
-  assert.deepEqual(groups, ['NCBI RefSeq:153', 'NCBI GenBank:1']);
+  // The counts of the built-in catalog (refreshed monthly by catalog-refresh.yml), read from its source.
+  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes;
+  const nRefSeq = builtin.filter((g) => g.source === 'RefSeq').length;
+  assert.deepEqual(groups, [`NCBI RefSeq:${nRefSeq}`, `NCBI GenBank:${builtin.length - nRefSeq}`]);
   await page.fill('#genome-filter', 'cerevisiae');
   const options = await page.$$eval('#genome-menu option', (os) => os.map((o) => o.textContent));
   assert.deepEqual(options, ['Saccharomyces cerevisiae S288C | GCF_000146045.2 | 12.1 Mb | 6,477 genes']);
   assert.match(await page.textContent('#construction-notice'), /Under construction\. Genome step and quantification tested in headless Chromium, Firefox and WebKit on a CI runner \(small fixture genome and reads\); memory on full-size reads is not measured yet; results view is not built yet\./);
+  assert.deepEqual(errors, []);
+});
+
+test('the full NCBI list is fetched only when its box is ticked, and adds its genomes to the menu', async (t) => {
+  const { page, errors } = await open(t);
+  const fetched = [];
+  page.on('request', (r) => { if (r.url().includes('genomes-all.json')) fetched.push(r.url()); });
+  const count = () => page.$$eval('#genome-menu option', (os) => os.length);
+  const before = await count();
+  assert.equal(fetched.length, 0);
+  const all = JSON.parse(readFileSync(join(root, 'analyze/genomes-all.json'), 'utf8')).genomes;
+  await page.check('#genome-all');
+  await page.waitForFunction((n) => document.querySelectorAll('#genome-menu option').length > n, before);
+  assert.equal(fetched.length, 1);
+  const builtin = JSON.parse(readFileSync(resolve(here, '../../../crates/genome-catalog/data/genomes.json'), 'utf8')).genomes;
+  const union = new Set([...builtin, ...all].map((g) => g.accession));
+  assert.equal(await count(), union.size);
+  assert.match(await page.textContent('#genome-count'), new RegExp(`^${union.size} genomes`));
+  // A genome of the full list only: its description says the index is built in the browser.
+  const extra = all.find((g) => !builtin.some((b) => b.accession === g.accession));
+  await page.fill('#genome-filter', extra.accession);
+  await page.selectOption('#genome-menu', extra.accession);
+  assert.match(await page.textContent('#genome-info'), /Its index is built in this browser/);
+  await page.uncheck('#genome-all');
+  await page.fill('#genome-filter', '');
+  assert.equal(await count(), before);
   assert.deepEqual(errors, []);
 });
 
