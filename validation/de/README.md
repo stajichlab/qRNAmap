@@ -23,7 +23,19 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
 - `test_deseq2_dump.sh`: fixture test of the dumper, the prior table and its check on simulated counts (needs R).
 - `data/afum_azole_gmm.*`: the *A. fumigatus* counts from the page (2026-11-26), the only input not downloadable.
 
+- `deseq2_numeric_reference.R FIXTURE_DIR OUT_DIR` (HPCC): R's values on fixed inputs for the port's numeric building
+  blocks (special functions, quantile type 7, BH, lowess, loess with its k-d tree), in
+  `crates/qrnamap-core/tests/data/deseq_numeric/`.
+
 ## Results
+
+### 2026-11-28: phase 2 building blocks against R 4.5.3
+`cargo test -p qrnamap-core --test deseq_numeric --test deseq_loess`. Largest relative differences: `lgamma` and the
+upper normal tail 0 (bit-identical on the inputs), `dnbinom_mu` (log) 2e-16, `digamma` 2e-14, `trigamma` 1e-14, `qf`
+1e-13; quantile type 7 and BH within 1e-15; `lowess` within 1e-12 (including the 16 fixtures' filtering curves);
+`loess` (span 0.2) matches R's k-d tree exactly (box, splits, vertex and cell counts) and its vertex values, slopes and
+predictions within 2e-14, with the same argmin on the six KL curves of the m − p ≤ 3 prior. One intended difference:
+ψ'(1e-300) overflows to +Inf where R gives NaN.
 
 ### 2026-11-27: phase 1 reference runs (DESeq2 1.50.2, R 4.5.3, HPCC job 32520679)
 Per-run cases in `deseq2_fixtures_summary.tsv` (16 fixtures, 6 full-data runs: yeast Schurch 3 vs 3 and all 42 vs 44
