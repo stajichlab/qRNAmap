@@ -115,12 +115,12 @@ test('a form search lists the runs by study; a chosen study gets BioSample colum
   const [script] = await Promise.all([page.waitForEvent('download'), page.click('#dl-script')]);
   assert.equal(script.suggestedFilename(), 'download.sh');
   const text = readFileSync(await script.path(), 'utf8');
-  assert.match(text, /^https:\/\/ftp\.sra\.ebi\.ac\.uk\/vol1\/fastq\/x\/SRR11625203\/SRR11625203_1\.fastq\.gz a{32} SRR11625203_1\.fastq\.gz$/m);
+  assert.match(text, /^https:\/\/ftp\.sra\.ebi\.ac\.uk\/vol1\/fastq\/x\/SRR11625203\/SRR11625203_1\.fastq\.gz a{32} SRR11625203_1\.fastq\.gz 1000000000$/m);
   assert.equal(text.match(/\.fastq\.gz [0-9a-f]{32} /g).length, 8);
   assert.deepEqual(errors, []);
 });
 
-test('a pasted NCBI search address finds the runs; a run that ENA does not have goes to fasterq-dump', async (t) => {
+test('a pasted NCBI search address finds the runs; a run that ENA does not have goes to the SRA tools', async (t) => {
   const { page, errors, asked } = await open(t);
   await page.click('#ncbi-box summary');
   await page.fill('#ncbi-term', 'https://www.ncbi.nlm.nih.gov/sra?term=%22Rhodotorula%20mucilaginosa%22%5Borgn%5D%20AND%20%22biomol%20rna%22%5BProperties%5D&cmd=DetailsSearch');
@@ -131,7 +131,7 @@ test('a pasted NCBI search address finds the runs; a run that ENA does not have 
   await page.click('#btn-select-shown');
   await page.click('#btn-to-samples');
   await page.waitForFunction(() => document.querySelectorAll('#sample-table tr').length === 4);
-  assert.match(await page.textContent('#out-summary'), /3 samples, 4 FASTQ files from ENA \(4\.2 GB\), 1 run\(s\) through fasterq-dump/);
+  assert.match(await page.textContent('#out-summary'), /3 samples, 4 FASTQ files from ENA \(4\.2 GB\), 1 run\(s\) from NCBI with the SRA tools/);
   assert.match(await page.textContent('#sheet-preview'), /\nSRR41232284\tSRR41232284_1\.fastq\.gz\tSRR41232284_2\.fastq\.gz\t/);
   assert.deepEqual(errors, []);
 });

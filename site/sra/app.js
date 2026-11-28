@@ -83,7 +83,7 @@ async function searchNcbi() {
   const missing = runs.filter((r) => !r.inEna).length;
   const notes = [];
   if (count > MAX_RUNS) notes.push(`Only the first ${fmt(MAX_RUNS)} of ${fmt(count)} records are read: narrow the search.`);
-  if (missing) notes.push(`${fmt(missing)} run(s) are not in ENA yet; the script gets them with fasterq-dump.`);
+  if (missing) notes.push(`${fmt(missing)} run(s) are not in ENA yet; the script gets them from NCBI with the SRA tools.`);
   return { runs, note: notes.join(' '), query: term };
 }
 
@@ -142,7 +142,7 @@ function renderRuns() {
         el('td', {}, [box]), el('td', { textContent: r.run }), el('td', { textContent: r.sampleAlias || r.sample }),
         el('td', { textContent: r.sampleTitle || r.experimentTitle }), el('td', { textContent: r.layout }),
         el('td', { textContent: r.instrument }), el('td', { textContent: r.reads ? `${(r.reads / 1e6).toFixed(1)} M` : '' }),
-        el('td', { textContent: r.inEna ? size(runBytes(r)) : 'fasterq-dump' }),
+        el('td', { textContent: r.inEna ? size(runBytes(r)) : 'NCBI (SRA tools)' }),
       ]));
     }
     return el('details', { className: 'study', open: groups.length <= 3 }, [summary, el('div', { className: 'table-scroll' }, [table])]);
@@ -254,7 +254,7 @@ function renderOut() {
   const files = runs.flatMap((r) => [mates(r).fastq1, mates(r).fastq2].filter(Boolean));
   const fasterq = runs.filter((r) => !r.inEna).length;
   $('out-summary').textContent = `${fmt(runs.length)} samples, ${fmt(files.length)} FASTQ files from ENA (${size(files.reduce((n, f) => n + f.bytes, 0))})` +
-    (fasterq ? `, ${fmt(fasterq)} run(s) through fasterq-dump` : '') + '.';
+    (fasterq ? `, ${fmt(fasterq)} run(s) from NCBI with the SRA tools` : '') + '.';
 }
 
 function saveFile(name, text, type = 'text/plain') {
@@ -329,7 +329,7 @@ function wire() {
         pollDownload();
       } catch (e) { $('dl-status').textContent = `The download did not start: ${e?.message || e}`; }
       const fasterq = chosenRuns().filter((r) => !r.inEna);
-      if (fasterq.length) $('dl-status').textContent += ` ${fasterq.length} run(s) are not in ENA yet: get them with download.sh (fasterq-dump).`;
+      if (fasterq.length) $('dl-status').textContent += ` ${fasterq.length} run(s) are not in ENA yet: get them with download.sh (SRA tools).`;
     });
     $('btn-cancel-download').addEventListener('click', () => cancelDownload());
   }

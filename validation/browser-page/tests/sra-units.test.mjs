@@ -2,8 +2,8 @@
 // download script. Node only; the fixtures are shortened copies of real ENA / NCBI answers (Rhodotorula mucilaginosa).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, chmodSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -107,36 +107,127 @@ test('sample names are safe and unique; samples.tsv has the folder and the covar
   assert.match(meta.split('\n')[0], /\tbiosample_treatment\tfastq_urls\tfastq_md5$/);
 });
 
-test('the download script is valid bash, downloads and MD5-checks each file, skips finished ones, and lists fasterq-dump runs', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sra-script-'));
+// The generated script runs with a PATH that holds only the system tools and `extra` (stub SRA tools, aria2c), so the
+// result does not depend on what happens to be installed.
+const SYSTEM_PATH = '/usr/local/bin:/usr/bin:/bin';
+const runScript = (script, args, env = {}) => execFileSync('bash', [script, ...args],
+  { encoding: 'utf8', stdio: 'pipe', env: { HOME: process.env.HOME, PATH: SYSTEM_PATH, ...env } });
+const md5 = (p) => createHash('md5').update(readFileSync(p)).digest('hex');
+
+/** Two mate files under dir/src, and the run that lists them at `base` (a file:// or http:// address of src). */
+function fixtureRun(dir, base, acc = 'SRRX') {
   const src = join(dir, 'src');
-  execFileSync('mkdir', ['-p', src]);
+  mkdirSync(src, { recursive: true });
   const body = '@r1\nACGT\n+\nIIII\n';
-  writeFileSync(join(src, 'SRRX_1.fastq.gz'), body);
-  writeFileSync(join(src, 'SRRX_2.fastq.gz'), body + body);
-  const md5 = (p) => createHash('md5').update(readFileSync(p)).digest('hex');
-  const run = {
-    run: 'SRRX', layout: 'PAIRED', inEna: true, files: ['SRRX_1.fastq.gz', 'SRRX_2.fastq.gz'].map((n) => ({
-      url: `file://${join(src, n)}`, name: n, bytes: readFileSync(join(src, n)).length, md5: md5(join(src, n)),
+  writeFileSync(join(src, `${acc}_1.fastq.gz`), body.repeat(1000));
+  writeFileSync(join(src, `${acc}_2.fastq.gz`), body.repeat(1200));
+  return {
+    run: acc, layout: 'PAIRED', inEna: true, files: [`${acc}_1.fastq.gz`, `${acc}_2.fastq.gz`].map((n) => ({
+      url: `${base}/${n}`, name: n, bytes: readFileSync(join(src, n)).length, md5: md5(join(src, n)),
     })),
   };
-  const script = sra.downloadScript([run]);
-  writeFileSync(join(dir, 'download.sh'), script);
+}
+
+test('the download script (curl) downloads and MD5-checks each file, skips finished ones, and removes a bad one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sra-script-'));
+  const run = fixtureRun(dir, `file://${join(dir, 'src')}`);
+  writeFileSync(join(dir, 'download.sh'), sra.downloadScript([run]));
   execFileSync('bash', ['-n', join(dir, 'download.sh')]);
   const out = join(dir, 'reads');
-  const first = execFileSync('bash', [join(dir, 'download.sh'), out], { encoding: 'utf8' });
+  const first = runScript(join(dir, 'download.sh'), [out], { METHOD: 'curl' });
+  assert.match(first, /ENA files with curl/);
   assert.match(first, /ok {3}SRRX_1\.fastq\.gz\n/);
   assert.equal(md5(join(out, 'SRRX_2.fastq.gz')), run.files[1].md5);
   assert.equal(existsSync(join(out, 'SRRX_2.fastq.gz.part')), false);
-  const again = execFileSync('bash', [join(dir, 'download.sh'), out], { encoding: 'utf8' });
-  assert.match(again, /SRRX_1\.fastq\.gz \(already here\)/);
-  // A wrong MD5 fails and leaves no file.
+  assert.match(runScript(join(dir, 'download.sh'), [out], { METHOD: 'curl' }), /SRRX_1\.fastq\.gz \(already here\)/);
+  // METHOD=auto without aria2c on the PATH is curl.
+  assert.match(runScript(join(dir, 'download.sh'), [out]), /ENA files with curl/);
   const bad = sra.downloadScript([{ ...run, files: [{ ...run.files[0], name: 'BAD_1.fastq.gz', md5: '0'.repeat(32) }, { ...run.files[1], name: 'BAD_2.fastq.gz' }] }]);
   writeFileSync(join(dir, 'bad.sh'), bad);
-  assert.throws(() => execFileSync('bash', [join(dir, 'bad.sh'), out], { stdio: 'pipe' }));
+  assert.throws(() => runScript(join(dir, 'bad.sh'), [out], { METHOD: 'curl' }), /FAIL BAD_1\.fastq\.gz: MD5 does not match/);
   assert.equal(existsSync(join(out, 'BAD_1.fastq.gz')), false);
-  // A run that ENA does not have yet goes to fasterq-dump.
-  const withSra = sra.downloadScript([run, { run: 'SRR41232284', layout: 'PAIRED', files: [], inEna: false }]);
-  assert.match(withSra, /fasterq-dump --split-3 SRR41232284/);
-  assert.match(withSra, /1 runs with fasterq-dump/);
+  assert.equal(existsSync(join(out, 'BAD_2.fastq.gz')), true); // the other file of the run is fine
+  assert.throws(() => runScript(join(dir, 'download.sh'), [out], { METHOD: 'nope' }), /METHOD must be/);
+});
+
+test('the download script with aria2c: several connections, MD5 checked, finished files skipped, a bad file removed', async (t) => {
+  const aria2c = ['/usr/bin/aria2c', '/usr/local/bin/aria2c', process.env.ARIA2C].find((p) => p && existsSync(p));
+  if (!aria2c) {
+    if (process.env.QRNAMAP_REQUIRE_TOOLS === '1') assert.fail('aria2c is required (QRNAMAP_REQUIRE_TOOLS=1)');
+    t.skip('no aria2c');
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'sra-aria-'));
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  symlinkSync(aria2c, join(bin, 'aria2c'));
+  // A file server in another process (execFileSync blocks this one), with Range support so aria2c can split the files.
+  const server = spawn('python3', ['-c', `
+import http.server, os, re, sys
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send_head(self):
+        path = self.translate_path(self.path); size = os.path.getsize(path)
+        m = re.match(r'bytes=(\\d+)-(\\d*)', self.headers.get('Range', ''))
+        if not m: return super().send_head()
+        a = int(m.group(1)); b = int(m.group(2) or size - 1)
+        f = open(path, 'rb'); f.seek(a); self.send_response(206)
+        self.send_header('Content-Range', f'bytes {a}-{b}/{size}'); self.send_header('Content-Length', str(b - a + 1))
+        self.send_header('Accept-Ranges', 'bytes'); self.end_headers(); self.wfile.write(f.read(b - a + 1)); f.close(); return None
+os.chdir(sys.argv[1]); s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); print(s.server_address[1], flush=True); s.serve_forever()
+`, join(dir, 'src')], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => server.kill());
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  const port = await new Promise((res) => server.stdout.once('data', (d) => res(String(d).trim())));
+  const run = fixtureRun(dir, `http://127.0.0.1:${port}`);
+  writeFileSync(join(dir, 'download.sh'), sra.downloadScript([run]));
+  const out = join(dir, 'reads');
+  const env = { PATH: `${bin}:${SYSTEM_PATH}`, CONN: '4' };
+  const first = runScript(join(dir, 'download.sh'), [out], env); // METHOD=auto finds aria2c
+  assert.match(first, /ENA files with aria2c \(4 at a time, 4 connections each\)/);
+  assert.equal(md5(join(out, 'SRRX_1.fastq.gz')), run.files[0].md5);
+  assert.equal(md5(join(out, 'SRRX_2.fastq.gz')), run.files[1].md5);
+  assert.match(runScript(join(dir, 'download.sh'), [out], env), /SRRX_2\.fastq\.gz \(already here\)/);
+  const bad = sra.downloadScript([{ ...run, files: [{ ...run.files[0], name: 'BAD_1.fastq.gz', md5: '0'.repeat(32) }, run.files[1]] }]);
+  writeFileSync(join(dir, 'bad.sh'), bad);
+  assert.throws(() => runScript(join(dir, 'bad.sh'), [out], env), /FAIL BAD_1\.fastq\.gz: MD5 does not match \(removed/);
+  assert.equal(existsSync(join(out, 'BAD_1.fastq.gz')), false);
+  assert.equal(existsSync(join(out, 'BAD_1.fastq.gz.aria2')), false);
+});
+
+test('runs from NCBI: parallel-fastq-dump first, then fasterq-dump, then fastq-dump; files named as in samples.tsv', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sra-tools-'));
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  const log = join(dir, 'tools.log');
+  // Stubs that write what each tool writes: parallel-fastq-dump --split-files names a single-end run R_1; fasterq-dump
+  // writes plain FASTQ; a run whose accession ends in P is paired.
+  const stub = (name, body) => { writeFileSync(join(bin, name), `#!/bin/bash\necho "${name} $*" >> ${log}\n${body}\n`); chmodSync(join(bin, name), 0o755); };
+  const args = 'while [ $# -gt 0 ]; do case "$1" in --outdir) out="$2"; shift;; --sra-id) run="$2"; shift;; --tmpdir|--threads) shift;; --*) ;; *) run="$1";; esac; shift; done';
+  stub('parallel-fastq-dump', `${args}\ncase "$run" in *P) echo a | gzip > "$out/\${run}_1.fastq.gz"; echo b | gzip > "$out/\${run}_2.fastq.gz";; *) echo s | gzip > "$out/\${run}_1.fastq.gz";; esac`);
+  stub('fasterq-dump', `while [ $# -gt 0 ]; do case "$1" in --outdir) out="$2"; shift;; --temp|--threads) shift;; --*) ;; *) run="$1";; esac; shift; done\ncase "$run" in *P) echo a > "$out/\${run}_1.fastq"; echo b > "$out/\${run}_2.fastq";; *) echo s > "$out/\${run}.fastq";; esac`);
+  stub('fastq-dump', `${args}\ncase "$run" in *P) echo a | gzip > "$out/\${run}_1.fastq.gz"; echo b | gzip > "$out/\${run}_2.fastq.gz";; *) echo s | gzip > "$out/\${run}.fastq.gz";; esac`);
+  const runs = [{ run: 'SRR1P', layout: 'PAIRED', files: [], inEna: false }, { run: 'SRR2S', layout: 'SINGLE', files: [], inEna: false }];
+  writeFileSync(join(dir, 'download.sh'), sra.downloadScript(runs));
+  for (const tool of ['auto', 'fasterq-dump', 'fastq-dump']) {
+    const out = join(dir, `reads-${tool}`);
+    const text = runScript(join(dir, 'download.sh'), [out], { PATH: `${bin}:${SYSTEM_PATH}`, SRA_TOOL: tool, THREADS: '2' });
+    const used = tool === 'auto' ? 'parallel-fastq-dump' : tool;
+    assert.match(text, new RegExp(`ok {3}SRR1P \\(${used}\\)`));
+    for (const f of ['SRR1P_1.fastq.gz', 'SRR1P_2.fastq.gz', 'SRR2S.fastq.gz']) assert.ok(existsSync(join(out, f)), `${tool}: ${f}`);
+    assert.equal(existsSync(join(out, 'SRR2S_1.fastq.gz')), false);
+    assert.equal(existsSync(join(out, 'SRR1P.tmp')), false);
+    execFileSync('gzip', ['-t', join(out, 'SRR2S.fastq.gz')]);
+    assert.match(runScript(join(dir, 'download.sh'), [out], { PATH: `${bin}:${SYSTEM_PATH}`, SRA_TOOL: tool }), /ok {3}SRR1P \(already here\)/);
+  }
+  assert.match(readFileSync(log, 'utf8'), /parallel-fastq-dump --sra-id SRR1P --threads 2 --split-files --gzip/);
+  // No SRA tool at all: a clear failure.
+  assert.throws(() => runScript(join(dir, 'download.sh'), [join(dir, 'none')]), /FAIL SRR1P: no SRA tool/);
+  // METHOD=sra takes ENA runs from NCBI too.
+  const both = sra.downloadScript([{ ...fixtureRun(dir, 'file:///x', 'SRR3P') }, runs[1]]);
+  assert.match(both, /^SRR3P PAIRED 1$/m);
+  writeFileSync(join(dir, 'both.sh'), both);
+  const text = runScript(join(dir, 'both.sh'), [join(dir, 'reads-sra')], { PATH: `${bin}:${SYSTEM_PATH}`, METHOD: 'sra' });
+  assert.match(text, /ok {3}SRR3P \(parallel-fastq-dump\)/);
+  assert.doesNotMatch(text, /ENA files/);
 });
