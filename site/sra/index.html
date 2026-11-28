@@ -56,7 +56,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
     <label for="ncbi-term" class="visually-hidden">NCBI SRA query or search address</label>
     <textarea id="ncbi-term" rows="3" spellcheck="false" placeholder='"Rhodotorula mucilaginosa"[orgn] AND "biomol rna"[Properties]   or   GSE149999   or   https://www.ncbi.nlm.nih.gov/sra?term=…'></textarea>
     <p><button type="button" id="btn-search-ncbi">Search NCBI SRA</button>
-      <span class="small">NCBI finds the runs; ENA gives their files. A run that ENA does not have yet is fetched by the script with <code>fasterq-dump</code>.</span></p>
+      <span class="small">NCBI finds the runs; ENA gives their files. A run that ENA does not have yet is fetched by the script from NCBI with the SRA tools.</span></p>
   </details>
   <p id="search-status" class="small" role="status" aria-live="polite"></p>
   <ul id="search-error" class="error" role="alert" hidden></ul>
@@ -105,8 +105,19 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
     <button type="button" id="dl-script">Download download.sh</button>
     <button type="button" id="dl-meta">Download metadata.tsv</button>
   </p>
-  <p class="small">Run the script where the reads should go (a laptop or a cluster node): <code>bash download.sh /path/to/reads</code>, or
-    <code>JOBS=4 bash download.sh …</code> for 4 files at a time. It resumes partial files, checks every file's MD5 and can be run again.</p>
+  <details class="small" open>
+    <summary>Running download.sh</summary>
+    <p>Run it where the reads should go (a laptop or a cluster node): <code>bash download.sh /path/to/reads</code>. It resumes partial
+      files, checks every ENA file's MD5, and skips finished files, so it can simply be run again after an interruption.</p>
+    <ul>
+      <li>It uses the fastest tool it finds: <strong>aria2c</strong> (several connections per file) for the ENA files, else curl; and for runs
+        that ENA does not have yet, <strong>parallel-fastq-dump</strong>, else <code>fasterq-dump</code> (with <code>pigz</code>), else <code>fastq-dump</code> from NCBI.
+        Install them with <code>conda install -c conda-forge -c bioconda aria2 sra-tools parallel-fastq-dump pigz</code> (<code>brew install aria2</code> on macOS).</li>
+      <li>Settings: <code>JOBS=6</code> files at a time, <code>CONN=8</code> aria2c connections per file, <code>THREADS=8</code> for the SRA tools,
+        <code>METHOD=curl</code> or <code>METHOD=aria2c</code> to choose the ENA tool, <code>METHOD=sra</code> to get every run from NCBI instead
+        (no MD5 check), <code>SRA_TOOL=fasterq-dump</code> to choose the SRA tool. Example: <code>JOBS=6 CONN=8 bash download.sh reads/</code></li>
+    </ul>
+  </details>
   <div id="desktop-download" class="note" hidden>
     <h3>Download with the desktop app</h3>
     <p class="field-row"><button type="button" id="btn-pick-dir">Choose a folder…</button> <code id="dl-dir"></code></p>

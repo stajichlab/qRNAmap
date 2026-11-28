@@ -268,47 +268,137 @@ export function metadataTsv(runs, attrsBySample = {}) {
 }
 
 /**
- * A bash script that downloads the runs into the folder it is run from (or $1): curl with resume and retries, then an
- * MD5 check of each file; runs that ENA does not have are fetched with fasterq-dump. A file that is complete and
- * passes its MD5 is not downloaded again, so the script can be run again after an interruption. JOBS=4 bash … runs 4
- * downloads at a time.
+ * A bash script that gets the runs into the folder it is run from (or $1), choosing the fastest tool it finds:
+ *   - ENA FASTQ files with aria2c (several connections per file, several files at a time) when it is installed, else curl;
+ *     every file is checked against its ENA MD5, partial files are resumed, and finished files are skipped on a re-run;
+ *   - runs that ENA does not have yet (or every run, with METHOD=sra) from NCBI with parallel-fastq-dump, else
+ *     fasterq-dump (compressed with pigz when installed), else fastq-dump. These files have no published MD5.
+ * Settings are environment variables (METHOD, SRA_TOOL, JOBS, CONN, THREADS), listed at the top of the script.
  */
 export function downloadScript(runs, { title = 'qRNAmap public reads' } = {}) {
-  const files = runs.flatMap((r) => r.files.filter((f) => [mates(r).fastq1, mates(r).fastq2].includes(f)));
-  const sra = runs.filter((r) => !r.files.length);
+  const enaRuns = runs.filter((r) => r.files.length);
+  const files = enaRuns.flatMap((r) => [mates(r).fastq1, mates(r).fastq2].filter(Boolean));
+  const sraOnly = runs.filter((r) => !r.files.length);
   const total = files.reduce((n, f) => n + f.bytes, 0);
-  const lines = [
-    '#!/usr/bin/env bash',
-    `# ${title}: ${runs.length} runs, ${files.length} FASTQ files from ENA (${(total / 1e9).toFixed(1)} GB)` +
-      (sra.length ? `, ${sra.length} runs with fasterq-dump (not in ENA yet)` : '') + '.',
-    `# Made by the qRNAmap public-data page on ${new Date().toISOString().slice(0, 10)}.`,
-    '# Usage: bash download.sh [folder]      (JOBS=4 bash download.sh: 4 downloads at a time)',
-    '# Run it again after an interruption: finished files that pass their MD5 are skipped, partial files are resumed.',
-    'set -euo pipefail',
-    'DIR="${1:-.}"; mkdir -p "$DIR"; cd "$DIR"',
-    'JOBS="${JOBS:-2}"',
-    'md5() { if command -v md5sum >/dev/null; then md5sum "$1" | cut -d" " -f1; else md5 -q "$1"; fi; }',
-    'get() {  # url md5 name',
-    '  local url="$1" sum="$2" name="$3"',
-    '  if [ -s "$name" ] && [ "$(md5 "$name")" = "$sum" ]; then echo "ok   $name (already here)"; return 0; fi',
-    '  curl -fsSL --retry 8 --retry-delay 5 -C - -o "$name.part" "$url" || { rm -f "$name.part"; curl -fsSL --retry 8 --retry-delay 5 -o "$name.part" "$url"; }',
-    '  if [ "$(md5 "$name.part")" != "$sum" ]; then echo "FAIL $name: MD5 does not match (removed; run the script again)" >&2; rm -f "$name.part"; return 1; fi',
-    '  mv "$name.part" "$name"; echo "ok   $name"',
-    '}',
-    'export -f get md5',
-    'cat <<\'EOF\' | xargs -P "$JOBS" -n 3 bash -c \'get "$0" "$1" "$2"\'',
-    ...files.map((f) => `${f.url} ${f.md5} ${f.name}`),
-    'EOF',
-  ];
-  if (sra.length) {
-    lines.push(
-      '# Not in ENA yet: fasterq-dump (sra-tools: conda install -c bioconda sra-tools), then gzip.',
-      'command -v fasterq-dump >/dev/null || { echo "fasterq-dump not found: install sra-tools for ' + sra.map((r) => r.run).join(' ') + '" >&2; exit 1; }',
-      ...sra.map((r) => `[ -s ${r.run}_1.fastq.gz ] || [ -s ${r.run}.fastq.gz ] || { fasterq-dump --split-3 ${r.run} && gzip ${r.run}*.fastq; }`),
-    );
-  }
-  lines.push('echo "All files are in $PWD"');
-  return lines.join('\n') + '\n';
+  const layout = (r) => (r.layout === 'PAIRED' && (r.files.length === 0 || mates(r).fastq2) ? 'PAIRED' : 'SINGLE');
+  return `#!/usr/bin/env bash
+# ${title}
+# ${runs.length} runs: ${files.length} FASTQ files from ENA (${(total / 1e9).toFixed(1)} GB)${sraOnly.length ? `, ${sraOnly.length} run(s) not in ENA yet (from NCBI with the SRA tools)` : ''}.
+# Made by the qRNAmap public-data page on ${new Date().toISOString().slice(0, 10)}.
+#
+# Usage: bash download.sh [folder]            Run it again after an interruption: finished files are skipped,
+#                                             partial files are resumed.
+# Settings (environment variables), for example  JOBS=6 CONN=8 bash download.sh reads/
+#   METHOD=auto      ENA files with aria2c when installed (fastest), else curl; runs not in ENA with the SRA tools
+#   METHOD=aria2c    ENA files with aria2c          METHOD=curl   ENA files with curl
+#   METHOD=sra       every run from NCBI with the SRA tools instead of the ENA files (no MD5 check possible)
+#   SRA_TOOL=auto    parallel-fastq-dump, else fasterq-dump, else fastq-dump; or name one of them
+#   JOBS=4           files (ENA) or runs (SRA tools) at a time
+#   CONN=4           aria2c connections per file
+#   THREADS=4        threads of parallel-fastq-dump, fasterq-dump and pigz
+# Tools: conda install -c conda-forge -c bioconda aria2 sra-tools parallel-fastq-dump pigz   (brew install aria2 on macOS)
+set -euo pipefail
+DIR="\${1:-.}"; mkdir -p "$DIR"; cd "$DIR"
+METHOD="\${METHOD:-auto}"; SRA_TOOL="\${SRA_TOOL:-auto}"; JOBS="\${JOBS:-4}"; CONN="\${CONN:-4}"; THREADS="\${THREADS:-4}"
+export SRA_TOOL THREADS
+have() { command -v "$1" >/dev/null 2>&1; }
+md5() { if have md5sum; then md5sum "$1" | cut -d" " -f1; else md5 -q "$1"; fi; }
+export -f have md5
+
+# run, layout, in ENA (1/0)
+RUNS=$(cat <<'EOF'
+${runs.map((r) => `${r.run} ${layout(r)} ${r.files.length ? 1 : 0}`).join('\n')}
+EOF
+)
+# ENA files: url, MD5, name, bytes
+FILES=$(cat <<'EOF'
+${files.map((f) => `${f.url} ${f.md5} ${f.name} ${f.bytes || 0}`).join('\n')}
+EOF
+)
+
+ena_curl() {  # url md5 name [bytes]
+  local url="$1" sum="$2" name="$3"
+  if [ -s "$name" ] && [ "$(md5 "$name")" = "$sum" ]; then echo "ok   $name (already here)"; return 0; fi
+  curl -fsSL --retry 8 --retry-delay 5 -C - -o "$name.part" "$url" || { rm -f "$name.part"; curl -fsSL --retry 8 --retry-delay 5 -o "$name.part" "$url"; } || { echo "FAIL $name: download" >&2; return 1; }
+  if [ "$(md5 "$name.part")" != "$sum" ]; then echo "FAIL $name: MD5 does not match (removed; run the script again)" >&2; rm -f "$name.part"; return 1; fi
+  mv "$name.part" "$name"; echo "ok   $name"
+}
+export -f ena_curl
+
+ena_aria2c() {  # all ENA files: aria2c checks each MD5 itself
+  local list; list=$(mktemp); local names=()
+  local sizes=()  # bash 3.2 (macOS) has no associative arrays
+  while read -r url sum name size; do
+    [ -n "$url" ] || continue
+    if [ -s "$name" ] && [ ! -e "$name.aria2" ] && [ "$(md5 "$name")" = "$sum" ]; then echo "ok   $name (already here)"; continue; fi
+    printf '%s\\n  out=%s\\n  checksum=md5=%s\\n' "$url" "$name" "$sum" >> "$list"; names+=("$name"); sizes+=("\${size:-0}")
+  done <<< "$FILES"
+  local status=0
+  if [ -s "$list" ]; then
+    aria2c -i "$list" -j "$JOBS" -x "$CONN" -s "$CONN" -k 1M -c --auto-file-renaming=false --allow-overwrite=true \\
+      --max-tries=10 --retry-wait=5 --console-log-level=warn --summary-interval=60 --download-result=hide || status=1
+    local i name
+    for i in "\${!names[@]}"; do
+      name="\${names[$i]}"
+      if [ -s "$name" ] && [ ! -e "$name.aria2" ]; then echo "ok   $name"; continue; fi
+      status=1
+      # Full size but not finished: the MD5 did not match. Remove it, so the next run starts again (a short file is resumed).
+      if [ -e "$name" ] && [ "\${sizes[$i]}" -gt 0 ] && [ "$(wc -c < "$name" | tr -d ' ')" -ge "\${sizes[$i]}" ]; then
+        rm -f "$name" "$name.aria2"; echo "FAIL $name: MD5 does not match (removed; run the script again)" >&2
+      else echo "FAIL $name: download incomplete (run the script again to resume)" >&2; fi
+    done
+  fi
+  rm -f "$list"; return $status
+}
+
+sra_dump() {  # run layout: FASTQ from NCBI with parallel-fastq-dump, fasterq-dump or fastq-dump
+  local run="$1" layout="$2" tool="$SRA_TOOL" want
+  if [ "$layout" = PAIRED ]; then want="\${run}_1.fastq.gz"; else want="\${run}.fastq.gz"; fi
+  if [ -s "$want" ]; then echo "ok   $run (already here)"; return 0; fi
+  if [ "$tool" = auto ]; then for t in parallel-fastq-dump fasterq-dump fastq-dump; do if have "$t"; then tool="$t"; break; fi; done; fi
+  if [ "$tool" = auto ] || ! have "$tool"; then echo "FAIL $run: no SRA tool (conda install -c bioconda sra-tools parallel-fastq-dump)" >&2; return 1; fi
+  local tmp="$run.tmp"; rm -rf "$tmp"; mkdir -p "$tmp"
+  case "$tool" in
+    parallel-fastq-dump) parallel-fastq-dump --sra-id "$run" --threads "$THREADS" --split-files --gzip --outdir "$tmp" --tmpdir "$tmp" >/dev/null 2>>"$tmp/log" ;;
+    fasterq-dump) fasterq-dump --split-3 --threads "$THREADS" --outdir "$tmp" --temp "$tmp" "$run" >/dev/null 2>>"$tmp/log" &&
+      { if have pigz; then pigz -p "$THREADS" "$tmp"/*.fastq; else gzip "$tmp"/*.fastq; fi; } ;;
+    fastq-dump) fastq-dump --split-3 --gzip --outdir "$tmp" "$run" >/dev/null 2>>"$tmp/log" ;;
+    *) echo "FAIL $run: unknown SRA_TOOL $tool" >&2; rm -rf "$tmp"; return 1 ;;
+  esac || { echo "FAIL $run: $tool failed: $(tail -n 3 "$tmp/log" 2>/dev/null | tr '\\n' ' ')" >&2; rm -rf "$tmp"; return 1; }
+  # Names as in samples.tsv: run_1/run_2 for a pair, run.fastq.gz for single-end (--split-files names it run_1).
+  if [ "$layout" = PAIRED ]; then
+    if [ ! -s "$tmp/\${run}_1.fastq.gz" ] || [ ! -s "$tmp/\${run}_2.fastq.gz" ]; then echo "FAIL $run: $tool gave no mate files" >&2; rm -rf "$tmp"; return 1; fi
+    mv "$tmp/\${run}_2.fastq.gz" . && mv "$tmp/\${run}_1.fastq.gz" .
+  else
+    local f="$tmp/\${run}.fastq.gz"; [ -s "$f" ] || f="$tmp/\${run}_1.fastq.gz"
+    if [ ! -s "$f" ]; then echo "FAIL $run: $tool gave no FASTQ" >&2; rm -rf "$tmp"; return 1; fi
+    mv "$f" "\${run}.fastq.gz"
+  fi
+  rm -rf "$tmp"; echo "ok   $run ($tool)"
+}
+export -f sra_dump
+
+status=0
+case "$METHOD" in
+  sra) sra_runs=$(awk 'NF{print $1, $2}' <<< "$RUNS") ;;
+  auto|aria2c|curl)
+    sra_runs=$(awk 'NF && $3 == 0 {print $1, $2}' <<< "$RUNS")
+    tool="$METHOD"; if [ "$tool" = auto ]; then if have aria2c; then tool=aria2c; else tool=curl; fi; fi
+    if [ "$tool" = aria2c ] && ! have aria2c; then echo "aria2c not found (conda install -c conda-forge aria2, or brew install aria2)" >&2; exit 1; fi
+    if [ -n "$(awk NF <<< "$FILES")" ]; then
+      echo "ENA files with $tool ($JOBS at a time$([ "$tool" = aria2c ] && echo ", $CONN connections each"))"
+      if [ "$tool" = aria2c ]; then ena_aria2c || status=1
+      else awk NF <<< "$FILES" | xargs -P "$JOBS" -n 4 bash -c 'ena_curl "$0" "$1" "$2"' || status=1; fi
+    fi ;;
+  *) echo "METHOD must be auto, aria2c, curl or sra" >&2; exit 1 ;;
+esac
+if [ -n "$sra_runs" ]; then
+  echo "Runs from NCBI with the SRA tools ($JOBS at a time)"
+  xargs -P "$JOBS" -n 2 bash -c 'sra_dump "$0" "$1"' <<< "$sra_runs" || status=1
+fi
+if [ "$status" -eq 0 ]; then echo "All files are in $PWD"; else echo "Some files failed (see FAIL above); run the script again to retry them." >&2; fi
+exit $status
+`;
 }
 
 /** Runs grouped by study (BioProject), in the order of first appearance. */

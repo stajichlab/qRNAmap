@@ -59,8 +59,12 @@ jobs:
         working-directory: validation/browser-page/smoke
       - name: Link checker tests
         run: node --test validation/browser-page/smoke/check-links.test.mjs
-      - name: Unit tests of the page modules (abundance check, sheet helpers, FASTQ cut)
+      - name: aria2c (the public-data download script test)
+        run: sudo apt-get update && sudo apt-get install -y aria2
+      - name: Unit tests of the page modules (abundance check, sheet helpers, FASTQ cut, public-data script)
         run: node --test validation/browser-page/tests/units.test.mjs validation/browser-page/tests/sra-units.test.mjs
+        env:
+          QRNAMAP_REQUIRE_TOOLS: '1'
       - name: Link test on dist-site
         run: node validation/browser-page/smoke/check-links.mjs "$PWD/dist-site"
       - name: Install the Playwright browsers
