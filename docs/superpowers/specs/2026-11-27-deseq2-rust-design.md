@@ -103,7 +103,7 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
 
 - `crates/qrnamap-core/src/deseq/` (no I/O, `f64`): `checks.rs`, `size_factors.rs`, `model_matrix.rs`,
   `dispersion.rs` (gene-wise, trend, prior, MAP), `glm.rs` (IRLS, quasi-Newton fallback, Wald, contrasts), `cooks.rs`,
-  `filter.rs` (independent filtering, BH, quantile type 7), `smooth.rs` (`lowess`, `loess` degree 2), `special.rs`
+  `filter.rs` (independent filtering, BH, quantile type 7), `smooth.rs` (`lowess`), `loess.rs` (`loess` degree 2), `special.rs`
   (R-quality lgamma for large arguments, digamma, trigamma, normal tail to about 1e-300, `qf`, `dnbinom_mu`),
   `linalg.rs` (dense QR and Cholesky for p × p), `prior_table.rs` (the precomputed m − p ≤ 3 histograms). No new crate
   dependencies. Entry: `deseq(counts, model_matrix, contrast, opts) -> Result<DeseqResult, DeseqError>`.
