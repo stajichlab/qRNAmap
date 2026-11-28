@@ -29,6 +29,22 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
 
 ## Results
 
+### 2026-11-28: phase 5, outlier replacement and refit
+`cargo test -p qrnamap-core --test deseq_results -- --nocapture`. With a model-matrix cell of 7 or more samples, the port
+replaces outlier counts and refits as DESeq2 does (`replaceOutliers`, `refitWithoutOutliers`).
+- `yeast_7v7_outliers`: the same 5 genes replaced, and all 135 padj < 0.05 calls identical. Every sample is replaceable,
+  so maxCooks is NA.
+- New fixture `yeast_8v3_replace`, simulated for the cases 7 vs 7 cannot reach (only the 8 WT are replaceable):
+  - 4 WT outliers replaced and refit;
+  - a snf2 outlier flagged in a group too small to replace, so the gene is refit with unchanged counts and maxCooks
+    still counts the snf2 samples (p-value NA);
+  - a lone WT count that becomes all zero after replacement (LFC 0, p 1, padj NA).
+  - Result: 6 replaced as in R, 124 padj < 0.05 calls identical, everything within 4e-12.
+- One known divergence carried over: the all-zero-after-replacement gene's first fit went to the `optim` fallback, so
+  its maxCooks (from the first fit) differs from R by 3e-4 relative. It is listed and changes nothing; the gene's
+  maxCooks is about 5e-6, against a cutoff of 8.
+- The trend failure (`sim_trend_fails`) is now the only fixture the port refuses.
+
 ### 2026-11-28: phase 4, full results against DESeq2 1.50.2 on the 16 fixtures
 `cargo test -p qrnamap-core --test deseq_results -- --nocapture` (prints a per-fixture table).
 - 14 fixtures give results: every padj < 0.05 call agrees with DESeq2 (no discordant gene). The NA patterns of pvalue

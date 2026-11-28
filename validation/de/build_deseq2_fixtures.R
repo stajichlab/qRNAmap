@@ -113,6 +113,21 @@ for (k in seq_along(og)) o[og[k], 1 + k] <- o[og[k], 1 + k] * 20L
 add("yeast_7v7_outliers", o, ycd(ywt[1:7], ysn[1:7]), "~ condition", "condition,snf2,wt", "wt",
     paste0("7 vs 7 with planted outliers (count x20) in ", paste(o$gene[og], collapse = ","),
            ": Cook's replacement and refit"), 20, extra = o$gene[og])
+# 8 vs 3 (only the 8 WT form a cell of >= 7, so only their counts can be replaced; phase 5): in 4 seeded genes with a
+# mean count >= 50, one WT count times 20 (replaced); in one, one snf2 count times 20 (flagged, in a cell too small
+# to replace: refit with unchanged counts, maxCooks still counts the snf2 samples); and one gene made zero everywhere
+# but a single WT count of 500 (replaced by the trimmed mean, 0, so all zero after replacement: LFC 0, p 1).
+r8 <- yc[, c("gene", ywt[1:8], ysn[1:3])]
+set.seed(21)
+rg <- sample(which(rowMeans(as.matrix(r8[, -1])) >= 50), 6)
+for (k in 1:4) r8[rg[k], 1 + k] <- r8[rg[k], 1 + k] * 20L
+r8[rg[5], 1 + 8 + 2] <- r8[rg[5], 1 + 8 + 2] * 20L
+r8[rg[6], -1] <- 0L
+r8[rg[6], 1 + 3] <- 500L
+add("yeast_8v3_replace", r8, ycd(ywt[1:8], ysn[1:3]), "~ condition", "condition,snf2,wt", "wt",
+    paste0("8 vs 3 with planted outliers: WT x20 in ", paste(r8$gene[rg[1:4]], collapse = ","), "; snf2 x20 in ",
+           r8$gene[rg[5]], "; a lone WT count of 500 in ", r8$gene[rg[6]], " (all zero after replacement)"), 21,
+    extra = r8$gene[rg])
 write_case(file.path(outdir, "full", "yeast_all"), yc[, c("gene", ywt, ysn)], ycd(ywt, ysn), "~ condition",
            "condition,snf2,wt", "wt", sprintf("all good replicates, %d vs %d", length(ywt), length(ysn)))
 

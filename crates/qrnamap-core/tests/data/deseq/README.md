@@ -6,7 +6,10 @@ intermediate, so `cargo test` can check each stage of the port without R. `tests
 fixture is complete and consistent.
 
 Made on the HPCC by `validation/de/make_deseq2_fixtures.sh` (inputs from `validation/de/build_deseq2_fixtures.R`, dumps
-from `validation/de/deseq2_dump.R`). Do not edit them by hand: re-run the script.
+from `validation/de/deseq2_dump.R`). Do not edit them by hand: re-run the script. `yeast_8v3_replace` was added on 2026-11-28 (phase 5)
+from the same build script and dumper, run for that case alone (HPCC job 32554441); the other fixtures rebuilt
+byte-identical. It is the only fixture whose `filter.tsv` has the lowess column (the older ones were dumped before the
+dumper fix and have NA there).
 
 ## Files of a fixture
 
