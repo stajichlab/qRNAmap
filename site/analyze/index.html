@@ -46,6 +46,8 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
         </div>
         <div id="genome-catalog">
           <p id="genome-count" class="small"></p>
+          <p class="small"><label><input type="checkbox" id="genome-all"> List every annotated fungal genome at NCBI (about 6,000, refreshed monthly; loaded when ticked).
+            Genomes without a pre-built index get their index built in this browser.</label></p>
           <label for="genome-filter">Search the catalog</label>
           <input id="genome-filter" type="search" placeholder="species, strain or accession" autocomplete="off">
           <select id="genome-menu" size="8" aria-label="Catalog genomes"></select>
