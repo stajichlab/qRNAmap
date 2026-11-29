@@ -27,6 +27,9 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
   dataset, the stage-by-stage checks of `crates/qrnamap-core/tests/deseq_results.rs` against DESeq2's dump
   (`QRNAMAP_DESEQ_FIXTURES`), then `qrnamap de` with both engines (timed) and `compare_engines.py` on the two
   `results.csv` files.
+- `lkh1_full.sh GENOME.fna.gz GENES.gff.gz WORK_DIR` (HPCC, in a job): the *C. neoformans* H99 *lkh1* dataset
+  (GSE233612, basal, 3 vs 3) in full: reads from ENA into `$SCRATCH`, counts with `qrnamap run --mode quant`, DESeq2's
+  dump, then `rust_engine_full.sh`.
 - `compare_engines.py NAME R.results.csv RUST.results.csv [OPTIM_ROWS]`: the design's tolerances on two `results.csv`
   files; tested in `test_scripts.sh`.
 
@@ -35,6 +38,17 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
   `crates/qrnamap-core/tests/data/deseq_numeric/`.
 
 ## Results
+
+### 2026-11-29: phase 7, *C. neoformans* H99 *lkh1* in full
+HPCC job 32562744 (`lkh1_full.sh`, 2 h 28 min, mostly the download and kallisto): the six basal runs in full (15 to 18
+million pairs each; 59% to 63% pseudoaligned to RefSeq H99, as with the page's preview reads), 8,338 genes, `~ genotype`,
+*lkh1* deletion against wild type. Tables and the counts in `results/2026-11-29_phase7_lkh1/`.
+- `qrnamap de` with both engines: 402 padj < 0.05 calls in each, none discordant, the same NA pattern; worst
+  |ΔLFC|/SE 1e-10, lfcSE 2e-6, −log10 p 2e-6. Rust engine 1.4 s and 18 MB, R engine 30 s and 0.9 GB.
+- Stage by stage against DESeq2's dump: trend, prior variance (trigamma) and the Cook's cutoff within the tolerances;
+  3 of 8,182 genes (0.037%, within the design's 0.1%) have a dispersion more than 1e-6 apart, the worst 3.5e-6
+  (fitDisp's stopping rule, as on the other runs); 1 optim row (|Δ|/SE 5e-6, the port's objective better); 1
+  Cook's-flagged gene, the same as DESeq2's.
 
 ### 2026-11-28: phase 7, `qrnamap de --engine rust` on the six full datasets
 HPCC job 32558006 (`rust_engine_full.sh` on the phase 1 inputs and DESeq2 1.50.2 dumps); tables in

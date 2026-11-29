@@ -1,0 +1,7 @@
+sample	mode	quantifier	reads_processed	fraction_mapped	fraction_assigned	strandedness	qrnamap_version	strand_check_suggestion
+WT_1	quant	kallisto	18134154	0.596	0.596	unstranded	0.1.0	
+WT_2	quant	kallisto	15089131	0.618	0.618	unstranded	0.1.0	
+WT_3	quant	kallisto	18176463	0.603	0.603	unstranded	0.1.0	
+lkh1_1	quant	kallisto	16437474	0.626	0.626	unstranded	0.1.0	
+lkh1_2	quant	kallisto	18221839	0.588	0.588	unstranded	0.1.0	
+lkh1_3	quant	kallisto	17635731	0.605	0.605	unstranded	0.1.0	
