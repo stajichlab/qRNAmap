@@ -168,7 +168,8 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
    datasets every padj < 0.05 call and NA pattern matches DESeq2, and the Rust engine takes 0.5 to 3.6 s against 15 to
    37 s for R. Outside the tolerances: 0.102% and 0.105% of genes with a dispersion over 1e-6 on two runs (limit
    0.1%), and *A. fumigatus* `~ strain + condition`, where one gene goes to DESeq2's grid search but not the port's
-   (lfcSE of two genes 1.0–1.3e-4 apart). *C. neoformans* H99 *lkh1* (GSE233612) is not run yet.
+   (lfcSE of two genes 1.0–1.3e-4 apart). *C. neoformans* H99 *lkh1* (GSE233612) in full (2026-11-29): 402 calls in
+   both, all within the tolerances (3 of 8,182 dispersions over 1e-6).
 
 ## Open questions
 

@@ -1,0 +1,7 @@
+cneo_lkh1                padj<0.05  402 (R 402), discordant 0; worst rel disp 3.5e-6 (genes outside 1e-6: 3 of 8182, 0.037%), |Δβ|/SE 2.7e-6, -log10 p 2.5e-6; optim rows 1 (max |Δ|/SE 4.5e-6, objective better by up to 6.1e-11); Cook's-flagged 1, replaced 0
+  CNAG_10500: dispMAP R 0.04895480788696632 Rust 0.048954978052542016
+  CNAG_10500: dispersion R 0.04895480788696632 Rust 0.048954978052542016
+  CNAG_05009: dispMAP R 0.020324685794422304 Rust 0.02032470647475419
+  CNAG_05009: dispersion R 0.020324685794422304 Rust 0.02032470647475419
+  CNAG_05081: dispGeneEst R 0.0075130864536754605 Rust 0.007513094203474085
+    deseq_matches_deseq2_on_every_fixture

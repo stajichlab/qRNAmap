@@ -1,0 +1,4 @@
+design	~ genotype
+contrast	genotype,lkh1_delta,wild_type
+ref	wild_type
+purpose	C. neoformans H99 lkh1 deletion vs wild type, basal, 3 vs 3, full reads
