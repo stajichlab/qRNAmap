@@ -236,7 +236,7 @@ enum Cmd {
         #[arg(long, num_args = 2, value_names = ["KIND", "FILE"])]
         genes_from: Option<Vec<String>>,
     },
-    /// DESeq2 differential expression (Wald test) with Rscript.
+    /// DESeq2 differential expression (Wald test): DESeq2 in R (default), or the Rust port of DESeq2.
     De {
         /// counts.tsv from `qrnamap matrix` (plain, .gz or .zst).
         #[arg(long)]
@@ -257,12 +257,18 @@ enum Cmd {
         /// environment installs.
         #[arg(long, value_enum)]
         shrink: Option<ShrinkArg>,
-        /// Output prefix: PREFIX.results.csv, .normalized.csv, .vst.csv, .versions.txt.
+        /// Output prefix: PREFIX.results.csv, .normalized.csv, .vst.csv, .versions.txt (the rust engine writes no
+        /// .vst.csv).
         #[arg(long)]
         out: PathBuf,
         /// Temporary directory. Default: $SCRATCH, then $TMPDIR (ruling R23).
         #[arg(long)]
         tmpdir: Option<PathBuf>,
+        /// r: DESeq2 in R with Rscript. rust: the Rust port of DESeq2 1.50.2's defaults, in this process (no R; no
+        /// VST file; not with --shrink). Where the port does not do what DESeq2 would (a parametric dispersion trend
+        /// that does not fit), it stops and says to use r.
+        #[arg(long, value_enum, default_value = "r")]
+        engine: EngineArg,
     },
     /// Estimate library strandedness from the first N pairs of each sample.
     StrandCheck {
@@ -424,6 +430,12 @@ enum StrandArg {
     Unstranded,
     Forward,
     Reverse,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum EngineArg {
+    R,
+    Rust,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -1006,8 +1018,13 @@ fn run(cli: Cli) -> Result<(), String> {
             shrink,
             out,
             tmpdir,
+            engine,
         } => {
             let shrink = shrink.map(ShrinkArg::core);
+            let engine = match engine {
+                EngineArg::R => qrnamap_cli::de::Engine::R,
+                EngineArg::Rust => qrnamap_cli::de::Engine::Rust,
+            };
             let args = qrnamap_cli::de::DeArgs {
                 counts,
                 samples,
@@ -1017,9 +1034,13 @@ fn run(cli: Cli) -> Result<(), String> {
                 out,
                 tmpdir,
                 rscript: None,
+                engine,
             };
             let r = qrnamap_cli::de::run_de(&args).map_err(|x| x.to_string())?;
             println!("DESeq2 {}", r.deseq2_version);
+            for n in &r.notes {
+                eprintln!("note: {n}");
+            }
             for f in &r.files {
                 eprintln!("wrote {}", f.display());
             }

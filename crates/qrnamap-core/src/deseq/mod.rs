@@ -36,6 +36,7 @@ pub mod optim;
 pub mod prior_table;
 pub mod cooks;
 pub mod pipeline;
+pub mod run;
 pub mod size_factors;
 pub mod smooth;
 pub mod special;

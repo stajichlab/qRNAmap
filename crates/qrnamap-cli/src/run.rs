@@ -781,6 +781,7 @@ fn finish(
             out: out.join(DE_PREFIX),
             tmpdir: args.tmpdir.clone(),
             rscript: None,
+            engine: Default::default(),
         };
         let r = run_de(&de).map_err(RunError::De)?;
         res.deseq2_version = Some(r.deseq2_version);

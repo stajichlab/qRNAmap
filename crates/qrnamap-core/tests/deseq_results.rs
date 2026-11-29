@@ -12,6 +12,10 @@
 //! Rows DESeq2 refit with `optim` are a documented divergence (the port's fallback is not R's L-BFGS-B): their
 //! differences are printed, not failed. The fixture with a failed parametric trend must stop with an `Unsupported`
 //! error. In the 7 vs 7 fixture DESeq2 replaces outlier counts and refits: the replaced set must match exactly.
+//!
+//! `QRNAMAP_DESEQ_FIXTURES=DIR` runs the same checks on another folder of the same layout (one folder per run with
+//! `counts.tsv`, `coldata.tsv` and DESeq2's dump: `run.tsv`, `genes.tsv`, ...); `validation/de/rust_engine_full.sh`
+//! uses it for the full datasets on the HPCC.
 
 use qrnamap_core::deseq::glm::optim_objective;
 use qrnamap_core::deseq::linalg::Mat;
@@ -71,7 +75,9 @@ impl Fixture {
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/deseq");
+    let dir = std::env::var_os("QRNAMAP_DESEQ_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/deseq"));
     let mut v: Vec<PathBuf> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()).collect();
     v.sort();
     v.into_iter()

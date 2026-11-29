@@ -116,6 +116,7 @@ pub fn run_local_deseq2(req: &LocalDeRequest, rscript: &Path, dir: &Path) -> Res
         out: dir.join("de"),
         tmpdir: Some(dir.join("tmp")),
         rscript: Some(rscript.to_path_buf()),
+        engine: Default::default(),
     };
     let out = qrnamap_cli::de::run_de(&args).map_err(|e| e.to_string())?;
     let results = dir.join("de.results.csv");
