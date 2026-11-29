@@ -1,6 +1,6 @@
 // The page worker (a module worker). After a genome is ready it holds the kallisto index (with the genome label and
-// accession). It never sends the index to the page. It also reads the preview reads of one sample at a time and runs
-// kallisto quant on them (quant.js sends the requests). The message protocol is in site/analyze/PROTOCOL.md.
+// accession). It never sends the index to the page. It also reads the preview reads of each sample and runs
+// kallisto quant on them, up to `parallel` samples at a time (quant.js sends the requests). The message protocol is in site/analyze/PROTOCOL.md.
 // kallisto runs through the vendored ToolRunner (vendor/kallisto/runtime/index.mjs), which starts one more worker per
 // command and terminates it at the end, so a crash of kallisto does not end this worker.
 import init, { kallisto_args } from '../pkg-web/qrnamap_wasm.js?v=__BUILD__';
@@ -419,12 +419,27 @@ async function quantAllReads({ id, name, fragment, nTranscripts, mate1, mate2, r
     reruns: firstProblems ? 1 : 0, warning, abundance: result.abundance, runInfo: result.info });
 }
 
-/** Quant requests run one at a time, in the order they came. `quant-cancel` stops the one with that id. */
+/**
+ * Quant requests run in the order they came, up to `parallel` of them at a time (the field of the request; 1 when it is not
+ * given, as before). Each runs its own kallisto worker (ToolRunner) with its own copy of the index. `quant-cancel` stops the
+ * one with that id, running or waiting.
+ */
 const quantRuns = new Map();
-let quantQueue = Promise.resolve();
+const quantWaiting = [];
+let quantRunning = 0;
+let quantLimit = 1;
+
+function pumpQuant() {
+  while (quantWaiting.length && quantRunning < quantLimit) {
+    const { data, signal } = quantWaiting.shift();
+    quantRunning++;
+    runQuantMessage(data, signal).finally(() => { quantRunning--; pumpQuant(); });
+  }
+}
 
 async function runQuantMessage(data, signal) {
   try {
+    if (signal.aborted) throw new DOMException('Cancelled before it started.', 'AbortError');
     await quantSample(data, signal);
   } catch (error) {
     let kind = 'internal';
@@ -458,7 +473,9 @@ self.onmessage = async ({ data }) => {
   } else if (data?.type === 'quant') {
     const controller = new AbortController();
     quantRuns.set(data.id, controller);
-    quantQueue = quantQueue.then(() => runQuantMessage(data, controller.signal));
+    quantLimit = Math.max(1, Math.min(4, Math.floor(Number(data.parallel)) || 1));
+    quantWaiting.push({ data, signal: controller.signal });
+    pumpQuant();
   } else if (data?.type === 'quant-cancel') {
     quantRuns.get(data.id)?.abort();
   } else if (data?.type === 'status') {

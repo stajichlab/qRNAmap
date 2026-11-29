@@ -6,7 +6,7 @@
 // and with the page rules of sheet.js. The page does not refuse a file by its size: it reads only the first N pairs.
 import { validate_sheet, group_fastq_names } from '../pkg-web/qrnamap_wasm.js?v=__BUILD__';
 import { baseName, pageRules, filesByName, sheetText } from './sheet.js?v=__BUILD__';
-import { createQuant, MAX_PAIRS, previewLabel } from './quant.js?v=__BUILD__';
+import { createQuant, MAX_PAIRS, MAX_PARALLEL, autoParallel, previewLabel } from './quant.js?v=__BUILD__';
 import { isTauri, checkNative, pickFile, pickFiles, readLocalSheet, FASTQ_EXTS } from './tauri-bridge.js?v=__BUILD__';
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -14,6 +14,9 @@ const fmt = (n) => Number(n).toLocaleString('en-US');
 // sample, so a candidate N can be measured through the shipped page path. It is capped at the hard limit (200,000) by the worker.
 const askedOverride = Math.floor(Number(new URLSearchParams(location.search).get('preview_pairs')));
 const LIMIT_OVERRIDE = Number.isFinite(askedOverride) && askedOverride >= 1 ? Math.min(askedOverride, 200000) : 0;
+// Measurement and test option ?quant_jobs=N: samples at a time in the page (replaces the "Samples at a time" choice).
+const askedJobs = Number(new URLSearchParams(location.search).get('quant_jobs'));
+const JOBS_OVERRIDE = Number.isInteger(askedJobs) && askedJobs >= 1 ? Math.min(askedJobs, MAX_PARALLEL) : 0;
 const ROUTE = 'Use the command-line tool instead (README, "Install and build"): qrnamap quant --samples samples.tsv ...';
 
 /**
@@ -352,10 +355,18 @@ export function createSamplesStep({ $, app, shell }) {
   const nativeSelected = () => isTauri() && nativeReady && Boolean(document.getElementById('mode-native')?.checked);
 
   /** Show the controls of the chosen way of counting: Native (desktop) needs neither the depth choice nor N; "All reads" needs no N. */
+  /** Samples at a time in the page: ?quant_jobs, else the choice ("auto": autoParallel() of quant.js). */
+  function samplesAtATime() {
+    if (JOBS_OVERRIDE) return JOBS_OVERRIDE;
+    const v = $('quant-parallel')?.value || 'auto';
+    return v === 'auto' ? autoParallel() : Number(v);
+  }
+
   function updateExecModeUI() {
     const isNative = nativeSelected();
     const allReads = Boolean($('depth-all')?.checked);
     $('read-depth').hidden = isNative;
+    if ($('parallel-p')) $('parallel-p').hidden = isNative;
     $('preview-pairs-p').hidden = isNative || allReads;
     const notice = $('native-pairs-notice');
     if (notice) notice.hidden = !isNative;
@@ -477,6 +488,7 @@ export function createSamplesStep({ $, app, shell }) {
             : `${s.allPairs ? `All pairs (${fmt(s.nPairs)}).` : `${previewLabel(s.previewN).replace(/^p/, 'P')}.`} Reads of ${fmt(s.readLength)} bases: N = ${fmt(s.previewN)}.` +
               (isTauri() && !s.allPairs ? ' (A preview. Choose "All reads" or "Native" to count every read.)' : '')) +
         `${s.reruns ? ' kallisto ran twice: the first output failed the check.' : ''}` +
+        `${s.ranAlone ? ' Counted on its own: it ran out of memory beside other samples.' : ''}` +
         `${s.warning ? ` Warning: ${s.warning}` : ''}`;
       case 'error': return `Error: ${s.error}${['memory', 'kallisto'].includes(s.kind) ? ` ${ROUTE}` : ''}`;
       case 'cancelled': return 'Cancelled.';
@@ -518,8 +530,9 @@ export function createSamplesStep({ $, app, shell }) {
   const quant = createQuant(app, {
     onChange: showSample,
     onProgress: (p) => {
-      $('samples-status').textContent = p.text;
-      const i = app.state.samples.findIndex((s) => s.status === 'running');
+      const running = app.state.samples.filter((s) => s.status === 'running').length;
+      $('samples-status').textContent = p.parallel && p.name && running > 1 ? `${running} samples at a time. ${p.name}: ${p.text}` : p.text;
+      const i = p.sample ?? app.state.samples.findIndex((s) => s.status === 'running');
       if (i >= 0 && runRows[i]) statusCell(runRows[i]).textContent = `Running: ${p.text}`;
     },
   });
@@ -542,7 +555,7 @@ export function createSamplesStep({ $, app, shell }) {
     runRows = [...model.rows];
     busy(true);
     try {
-      await quant.run(checked.jobs, checked.pairs, LIMIT_OVERRIDE, { allReads: checked.allReads });
+      await quant.run(checked.jobs, checked.pairs, LIMIT_OVERRIDE, { allReads: checked.allReads, parallel: samplesAtATime() });
     } finally {
       busy(false);
     }
@@ -594,6 +607,8 @@ export function createSamplesStep({ $, app, shell }) {
   document.querySelectorAll('input[name="read-depth"]').forEach((r) => r.addEventListener('change', updateExecModeUI));
   updateExecModeUI();
   $('preview-pairs').max = String(MAX_PAIRS);
+  if ($('parallel-auto')) $('parallel-auto').textContent = String(autoParallel());
+  if (JOBS_OVERRIDE && $('quant-parallel')) { $('quant-parallel').value = String(JOBS_OVERRIDE); $('quant-parallel').disabled = true; }
   $('preview-pairs').value = String(MAX_PAIRS);
   app.state.samples = [];
   app.state.preview = { n: null, label: '' };
