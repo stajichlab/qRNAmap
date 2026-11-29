@@ -26,7 +26,7 @@ repo=$(pwd)
 [[ -f "$repo/validation/de/compare_engines.py" ]] || { echo "run from the repository root" >&2; exit 2; }
 
 cargo build --release -q -p qrnamap-cli
-bin="$repo/target/release/qrnamap"
+bin="${CARGO_TARGET_DIR:-$repo/target}/release/qrnamap"
 
 # 1. Stage by stage: one folder per run with the inputs and the dump side by side.
 stage="$work/stage"
