@@ -41,10 +41,12 @@ for (const line of readFileSync(join(FIX, 'expected_quant.tsv'), 'utf8').trim().
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' };
 const hooks = { damage: 0, damageWhat: 'abundance', hold: false, holdSkip: 0, release: null, kallistoRequests: 0 };
 // A kallisto module that runs the real one, then writes the largest est_counts token of abundance.tsv three times
-// (as Firefox wrote `9` as `999` in the measurements), or (WHAT = runinfo) cuts run_info.json in half.
+// (as Firefox wrote `9` as `999` in the measurements), or (WHAT = runinfo) cuts run_info.json in half, or (WHAT = memory) fails
+// to start the way an allocation failure does.
 const damaging = (what) => `const WHAT = '${what}';
 import factory from '/vendor/kallisto/kallisto.mjs?real=1';
 export default async function (options) {
+  if (WHAT === 'memory') throw new RangeError('Array buffer allocation failed');
   const m = await factory(options);
   const callMain = m.callMain;
   m.callMain = (args) => {
@@ -111,6 +113,8 @@ after(async () => {
 const analyzeUrl = (query = '') => {
   const params = new URLSearchParams(query);
   if (!params.has('prebuilt')) params.set('prebuilt', '0');
+  // One sample at a time unless the test asks for more: the cancel and hold tests count on the order of the samples.
+  if (!params.has('quant_jobs')) params.set('quant_jobs', '1');
   return `${base}/analyze/?${params}`;
 };
 /** A new page with the fixture genome index ready (upload path) and step 2 open. */
@@ -684,4 +688,97 @@ test('all reads (streamed): mates with different record counts and a cut gzip gi
   assert.match(samples[1].error, /cut_R2\.fastq\.gz.* (not a complete gzip file|not a valid gzip file)/);
   assertCounts(samples[2], 's1');
   assert.deepEqual(errors, []);
+});
+
+// ------------------------------------------------------------------ several samples at a time (?quant_jobs)
+const fillThree = async (page) => {
+  await fillRow(page, 0, { name: 'S1', condition: 'ctl', mate1: 's1_R1.fastq.gz', mate2: 's1_R2.fastq.gz' });
+  await fillRow(page, 1, { name: 'S2', condition: 'trt', mate1: 's2_R1.fastq', mate2: 's2_R2.fastq' });
+  await fillRow(page, 2, { name: 'S3', condition: 'trt', mate1: 's3.fastq.gz' });
+  await page.fill('#frag-mean', '200');
+  await page.fill('#frag-sd', '20');
+};
+
+test('three samples at a time: two samples finish while the third is held; the counts equal the CLI', async (t) => {
+  const { page, errors } = await open(t, 'quant_jobs=3');
+  assert.equal(await page.$eval('#quant-parallel', (s) => [s.value, s.disabled].join()), '3,true');
+  await fillThree(page);
+  hooks.hold = true; // the first kallisto run is held (whichever sample gets there first)
+  await page.click('#run-samples');
+  await page.waitForFunction(() => {
+    const st = window.qrnamapApp.state.samples.map((s) => s.status).sort().join();
+    return st === 'done,done,running';
+  }, null, { timeout: WAIT_MS });
+  assert.equal(await page.evaluate(() => window.qrnamapApp.state.quantParallel), 3);
+  hooks.release?.();
+  hooks.release = null;
+  await page.waitForFunction(() => window.qrnamapApp.state.samplesPhase === 'done', null, { timeout: WAIT_MS });
+  const samples = await page.evaluate(() => window.qrnamapApp.state.samples);
+  assertCounts(samples[0], 's1');
+  assertCounts(samples[1], 's2');
+  assertCounts(samples[2], 's3');
+  assert.deepEqual(await page.evaluate(() => window.__samplesDone), [['done', 'done', 'done']]);
+  assert.equal(await page.textContent('#samples-summary'), '3 of 3 samples counted.');
+  assert.deepEqual(errors, []);
+});
+
+test('two at a time: cancel stops the running samples, keeps the finished ones, and the next run needs no new index', async (t) => {
+  const { page, errors } = await open(t, 'quant_jobs=2');
+  await fillThree(page);
+  hooks.hold = true; // the first kallisto run is held; the other two samples go through the second lane
+  await page.click('#run-samples');
+  await page.waitForFunction(() => window.qrnamapApp.state.samples.map((s) => s.status).sort().join() === 'done,done,running', null, { timeout: WAIT_MS });
+  await page.click('#samples-cancel');
+  await page.waitForFunction(() => window.qrnamapApp.state.samplesPhase === 'cancelled', null, { timeout: WAIT_MS });
+  hooks.release?.();
+  hooks.release = null;
+  let samples = await page.evaluate(() => window.qrnamapApp.state.samples);
+  assert.deepEqual(samples.map((s) => s.status).sort(), ['cancelled', 'done', 'done']);
+  samples.forEach((s, i) => { if (s.status === 'done') assertCounts(s, ['s1', 's2', 's3'][i]); });
+  assert.deepEqual(await page.evaluate(() => window.__replaced), [], 'the page worker was not replaced');
+  assert.deepEqual(await page.evaluate(() => window.__samplesDone), []);
+  samples = await run(page);
+  ['s1', 's2', 's3'].forEach((c, i) => assertCounts(samples[i], c));
+  assert.deepEqual(errors, []);
+});
+
+test('two at a time: a sample that runs out of memory beside another is counted again on its own', async (t) => {
+  const { page, errors } = await open(t, 'quant_jobs=2');
+  await fillThree(page);
+  hooks.damageWhat = 'memory';
+  hooks.damage = 1; // the first kallisto run fails as an allocation failure does
+  const samples = await run(page);
+  ['s1', 's2', 's3'].forEach((c, i) => assertCounts(samples[i], c));
+  assert.equal(samples.filter((s) => s.ranAlone).length, 1, JSON.stringify(samples.map((s) => [s.name, s.ranAlone])));
+  const i = samples.findIndex((s) => s.ranAlone);
+  assert.match(await row(page, i).locator('.status').textContent(), /Counted on its own: it ran out of memory beside other samples\./);
+  assert.deepEqual(await page.evaluate(() => window.__samplesDone), [['done', 'done', 'done']]);
+  assert.deepEqual(errors, []);
+});
+
+test('one at a time: a memory error is final (no second run)', async (t) => {
+  const { page } = await open(t);
+  await fillRow(page, 0, { name: 'S1', condition: 'ctl', mate1: 's1_R1.fastq.gz', mate2: 's1_R2.fastq.gz' });
+  hooks.damageWhat = 'memory';
+  hooks.damage = 1;
+  const [s] = await run(page);
+  assert.equal(s.status, 'error');
+  assert.equal(s.kind, 'memory');
+});
+
+test('"auto" samples at a time: the rule of autoParallel, and the number shown next to the choice', async (t) => {
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(`${base}/analyze/?prebuilt=0`);
+  await page.waitForSelector('#step-samples[data-ready="table"]', { timeout: 30_000 });
+  const got = await page.evaluate(async () => {
+    const src = [...document.querySelectorAll('script[type="module"]')].map((s) => s.src).find((u) => /app\.js/.test(u));
+    const { autoParallel } = await import(new URL('quant.js' + new URL(src).search, src));
+    return { rule: [[2, 0], [4, 0], [4, 2], [8, 4], [8, 8], [16, 8]].map(([c, m]) => autoParallel(c, m)), shown: document.getElementById('parallel-auto').textContent,
+      here: autoParallel(), select: document.getElementById('quant-parallel').value };
+  });
+  assert.deepEqual(got.rule, [1, 2, 1, 2, 3, 3]);
+  assert.equal(got.shown, String(got.here));
+  assert.equal(got.select, 'auto');
 });

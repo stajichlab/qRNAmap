@@ -150,6 +150,11 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
           <span class="small">The read length sets the largest N of each sample, because longer reads need more memory: 200,000 pairs for reads of
             up to 101 bases (measured), 75,000 pairs for longer reads (measured with 150-base reads; docs/browser/page-v1-measurements.md).
             This field can only lower N. Results are a preview of the first pairs, not a full run. For a full run, use the command-line tool.</span></p>
+        <p id="parallel-p"><label for="quant-parallel">Samples at a time</label>
+          <select id="quant-parallel"><option value="auto" selected>auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          <span class="small">Each sample counted at the same time runs its own kallisto, with its own copy of the index, on its own CPU core,
+            and needs up to about 1.5 GB more memory. "auto" is <span id="parallel-auto">1</span> on this computer. A sample that runs out of
+            memory beside others is counted again on its own; if the tab itself stops, choose 1.</span></p>
         <button id="run-samples" type="button" class="button">Count reads</button>
       </fieldset>
       <ul id="samples-errors" class="error" role="alert" hidden></ul>
