@@ -118,6 +118,8 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
 - Desktop app: nothing extra.
 - CLI: `qrnamap de --engine r|rust` (default `r`); `--engine rust` with `--shrink` is an error; the Rust engine writes
   `results.csv` and `normalized.csv`, no VST file, `versions.txt` with `engine: rust`.
+  Decisions (owner, 2026-11-29, after the phase 7 validation): the CLI default stays `--engine r`; the page keeps the
+  "quick screen" name for de-stats.js, and its beta notice names both methods.
 - Licence: qRNAmap is GPL-3.0. DESeq2 is LGPL (≥ 3), R's `lowess`/`loess` code is GPL (≥ 2); all may be conveyed under
   GPL-3.0. Files that follow their source say so and credit it (Love, Huber, Anders 2014; R Core).
 

@@ -26,7 +26,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
 </div>
 <p class="lead"><a href="../">qRNAmap</a> web page (beta).</p>
 
-<p class="warn" id="beta-notice" role="note"><strong>Beta release.</strong> Results, file formats and limits may change between versions, and parts are tested only on small data. The differential-expression view is a quick screen: check results you publish with DESeq2 (command-line tool, or the desktop app with R). Report problems on <a href="https://github.com/stajichlab/qRNAmap/issues">GitHub issues</a>.</p>
+<p class="warn" id="beta-notice" role="note"><strong>Beta release.</strong> Results, file formats and limits may change between versions, and parts are tested only on small data. Differential expression has two methods: a quick screen (fast, less powerful, not DESeq2) and the DESeq2 method (a Rust port of DESeq2 1.50.2, checked against DESeq2 on seven datasets). Check results you publish with DESeq2 in R (command-line tool, or the desktop app). Report problems on <a href="https://github.com/stajichlab/qRNAmap/issues">GitHub issues</a>.</p>
 
 <section class="step" id="step-genome" data-step="genome" data-state="active" aria-labelledby="h-genome">
   <h2 id="h-genome">1. Genome</h2>

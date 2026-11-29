@@ -39,7 +39,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
 
 <h2>Limits of the beta web page</h2>
 <ul>
-  <li>Differential expression on the page is a quick screen, not DESeq2. Use the command-line tool (or the desktop app with R) for DESeq2; the page writes the command for you.</li>
+  <li>Differential expression on the page has two methods: a quick screen (fast, not DESeq2) and the DESeq2 method (a Rust port of DESeq2 1.50.2, run in the browser). For DESeq2 in R use the command-line tool (or the desktop app with R); the page writes the command for you.</li>
   <li>There is no alignment mode (HISAT2 and featureCounts). The command-line tool has that mode.</li>
   <li>By default the page counts a preview: the first 75,000 to 200,000 read pairs of each sample, a limit set by memory measurements in Chromium, Firefox and WebKit (see the measurements link below). It can also stream all reads, more slowly. Tables, plots and files say which.</li>
   <li>It does not accept an ENA accession typed by the user.</li>
