@@ -13,9 +13,10 @@ No sequencing reads or user data leave the browser. The tool loads fungal genome
 
 ### DESeq2 on the page's counts
 
-The page's differential expression is a quick screen, not DESeq2. For DESeq2 on the same counts, download `counts.tsv`,
-`samples.tsv` and `de-command.txt` from the results step and run the command where `qrnamap` and R with DESeq2 are
-installed (for example `pixi run -e de` on macOS or Linux):
+The page offers two differential-expression methods: the quick screen (moderated t on log2, the default) and the DESeq2
+method (a Rust port of DESeq2 1.50.2's defaults, run in the browser). For DESeq2 itself on the same counts, download
+`counts.tsv`, `samples.tsv` and `de-command.txt` from the results step and run the command where `qrnamap` and R with
+DESeq2 are installed (for example `pixi run -e de` on macOS or Linux):
 
 ```bash
 qrnamap de --counts counts.full.tsv --samples samples.tsv --design '~ condition' --contrast condition,trt,ctl --out de
@@ -23,7 +24,10 @@ qrnamap de --counts counts.full.tsv --samples samples.tsv --design '~ condition'
 
 Edit `--design` and `--contrast` first if the page's choice (the `condition` column, second value against the first) is
 not the comparison you want. Counts named `counts.preview-N.tsv` hold only the first N reads of each sample.
-`qrnamap de` runs `Rscript` from PATH, or the one named by `QRNAMAP_RSCRIPT`.
+`qrnamap de` runs `Rscript` from PATH, or the one named by `QRNAMAP_RSCRIPT`. `--engine rust` runs the Rust port
+instead (the page's DESeq2 method) and needs no R: it writes `results.csv`, `normalized.csv` and `versions.txt` but no
+VST file, does not take `--shrink`, and stops with a message naming `--engine r` where it does not do what DESeq2 would
+(a parametric dispersion trend that does not fit).
 
 The desktop app has a "Run DESeq2 (R) on this computer" button in the results step. It looks for an `Rscript` that loads
 DESeq2 (`QRNAMAP_RSCRIPT`, PATH, Homebrew, CRAN's R.framework, `/usr/bin`, pixi and conda folders), runs the same analysis as
@@ -150,6 +154,10 @@ qrnamap matrix --out run/ --samples samples.tsv --genes-from tx2gene tx2gene.tsv
 
 # DESeq2
 qrnamap de --counts run/counts.tsv.zst --samples samples.tsv --contrast condition,ko,wild_type --out run/deseq2
+
+# The Rust port of DESeq2 (no R needed; no VST file, no --shrink)
+qrnamap de --counts run/counts.tsv.zst --samples samples.tsv --contrast condition,ko,wild_type \
+  --engine rust --out run/deseq2-rust
 
 # DESeq2 with shrunk log2 fold changes (writes run/deseq2.results.shrunk.csv)
 qrnamap de --counts run/counts.tsv.zst --samples samples.tsv --contrast condition,ko,wild_type \

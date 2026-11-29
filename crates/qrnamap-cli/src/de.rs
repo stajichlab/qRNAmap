@@ -1,4 +1,6 @@
-//! `qrnamap de`: run the generated DESeq2 script with `Rscript`.
+//! `qrnamap de`: DESeq2 with one of two engines. `Engine::R` (the default) runs the generated DESeq2 script with
+//! `Rscript`; `Engine::Rust` runs the Rust port of DESeq2 (`qrnamap_core::deseq`, DESeq2 1.50.2 defaults) in this
+//! process and writes the same results and normalized-count files, without the VST file or lfcShrink.
 //!
 //! Safety contract (rulings R18, R25): the script holds no paths or user text. The counts file,
 //! the coldata file and the output prefix go to `Rscript` as separate argv elements through
@@ -114,6 +116,16 @@ pub fn read_count_matrix(text: &str) -> Result<CountMatrix, MatrixReadError> {
     })
 }
 
+/// Which DESeq2 runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Engine {
+    /// DESeq2 in R, through `Rscript`.
+    #[default]
+    R,
+    /// The Rust port of DESeq2 (no R needed; no VST and no lfcShrink).
+    Rust,
+}
+
 /// Arguments of one DE run.
 #[derive(Debug, Clone)]
 pub struct DeArgs {
@@ -126,8 +138,9 @@ pub struct DeArgs {
     /// Output prefix. The files are `<prefix>.results.csv` and so on.
     pub out: PathBuf,
     pub tmpdir: Option<PathBuf>,
-    /// The `Rscript` to run. `None`: `$QRNAMAP_RSCRIPT`, else `Rscript` on PATH.
+    /// The `Rscript` to run. `None`: `$QRNAMAP_RSCRIPT`, else `Rscript` on PATH. Not used by `Engine::Rust`.
     pub rscript: Option<PathBuf>,
+    pub engine: Engine,
 }
 
 /// The `Rscript` that `run_de` runs when `DeArgs::rscript` is `None`: `$QRNAMAP_RSCRIPT`, else `Rscript` (PATH).
@@ -204,8 +217,12 @@ pub fn deseq2_version(rscript: &Path) -> Result<String, String> {
 /// What a successful run reports.
 #[derive(Debug, Clone)]
 pub struct DeOutput {
+    /// The DESeq2 version R loaded, or for the Rust engine the version whose defaults the port follows, with
+    /// "(Rust port)".
     pub deseq2_version: String,
     pub files: Vec<PathBuf>,
+    /// The Rust engine's notes (divergences, flagged genes); empty for R, which forwards its own messages.
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -233,6 +250,10 @@ pub enum DeRunError {
     },
     /// R exited with status 0 but did not write this file.
     MissingOutput(PathBuf),
+    /// The Rust port stopped: DESeq2 rejects the input, or the port does not do something DESeq2 does.
+    Port(qrnamap_core::deseq::DeseqError),
+    /// An option the chosen engine does not have.
+    EngineOption(String),
 }
 
 impl fmt::Display for DeRunError {
@@ -253,6 +274,12 @@ impl fmt::Display for DeRunError {
                 write!(f, "'Rscript' failed ({status}). stderr (last {} bytes at most):\n{stderr_tail}", crate::exec::TAIL_BYTES)
             }
             DeRunError::MissingOutput(p) => write!(f, "R exited with status 0 but did not write {}", p.display()),
+            DeRunError::Port(qrnamap_core::deseq::DeseqError::Unsupported(m)) => write!(
+                f,
+                "{m}; the Rust port of DESeq2 does not do this yet: run with --engine r (DESeq2 in R)"
+            ),
+            DeRunError::Port(e) => write!(f, "{e}"),
+            DeRunError::EngineOption(m) => write!(f, "{m}"),
         }
     }
 }
@@ -358,7 +385,15 @@ pub fn remove_old_outputs(prefix: &Path) -> Result<(), DeRunError> {
     Ok(())
 }
 
+/// Run DESeq2 with `args.engine`. Inputs are checked the same way for both engines, before anything is written; old
+/// output files under the prefix are removed first, so a failed run leaves none.
 pub fn run_de(args: &DeArgs) -> Result<DeOutput, DeRunError> {
+    if args.engine == Engine::Rust && args.shrink.is_some() {
+        return Err(DeRunError::EngineOption(
+            "--shrink needs DESeq2 in R (lfcShrink is not in the Rust port): run with --engine r, or without --shrink"
+                .into(),
+        ));
+    }
     let prefix = abs(&args.out)?;
     remove_old_outputs(&prefix)?;
     let sheet_text = read_table(&args.samples)?;
@@ -380,6 +415,9 @@ pub fn run_de(args: &DeArgs) -> Result<DeOutput, DeRunError> {
     let counts_text = read_table(&args.counts)?;
     let matrix = read_count_matrix(&counts_text).map_err(DeRunError::Matrix)?;
     check_design(&sheet, &contrast, &matrix)?;
+    if args.engine == Engine::Rust {
+        return run_rust(&prefix, &sheet, &design, &contrast, &matrix);
+    }
 
     let columns: Vec<(String, ColType)> = {
         let mut v: Vec<(String, ColType)> = Vec::new();
@@ -468,5 +506,66 @@ pub fn run_de(args: &DeArgs) -> Result<DeOutput, DeRunError> {
     Ok(DeOutput {
         deseq2_version,
         files,
+        notes: Vec::new(),
+    })
+}
+
+/// The Rust engine: fit in this process, then write `<prefix>.results.csv`, `.normalized.csv` and `.versions.txt`
+/// (each through a `.partial` file). No VST file: the port has no `varianceStabilizingTransformation`.
+fn run_rust(
+    prefix: &Path,
+    sheet: &SampleSheet,
+    design: &Design,
+    contrast: &Contrast,
+    matrix: &CountMatrix,
+) -> Result<DeOutput, DeRunError> {
+    use qrnamap_core::deseq::run::{deseq_on_sheet, normalized_csv, results_csv, DESEQ2_VERSION, METHOD};
+    let run = deseq_on_sheet(matrix, sheet, design, contrast).map_err(DeRunError::Port)?;
+    let r = &run.result;
+    if let Some(parent) = prefix.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| DeRunError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    let with = |suffix: &str| {
+        let mut s = prefix.as_os_str().to_owned();
+        s.push(suffix);
+        PathBuf::from(s)
+    };
+    let versions = [
+        format!("DESeq2 {DESEQ2_VERSION} (Rust port)"),
+        "engine: rust".to_string(),
+        format!("qrnamap {}", env!("CARGO_PKG_VERSION")),
+        format!("method: {METHOD}"),
+        format!("design: {}", design.to_r()),
+        format!("contrast: {},{},{}", contrast.factor, contrast.level, contrast.reference),
+        "test: Wald".to_string(),
+        "vst: none".to_string(),
+        "shrink: none".to_string(),
+        format!("coefficients: {}", r.coefficients.join(" ")),
+        format!(
+            "dispersion prior variance: {} ({})",
+            r.disp_prior_var,
+            match r.prior_path {
+                qrnamap_core::deseq::prior_table::PriorPath::Trigamma => "trigamma",
+                qrnamap_core::deseq::prior_table::PriorPath::Simulation => "simulation",
+            }
+        ),
+        format!("trend: asymptDisp {} extraPois {}", r.trend.asympt_disp, r.trend.extra_pois),
+    ]
+    .into_iter()
+    .chain(r.notes.iter().map(|n| format!("note: {n}")))
+    .collect::<Vec<_>>()
+    .join("\n")
+        + "\n";
+    let files = vec![with(".results.csv"), with(".normalized.csv"), with(".versions.txt")];
+    write_output(&files[0], results_csv(&matrix.genes, r).as_bytes())?;
+    write_output(&files[1], normalized_csv(matrix, &r.size_factors).as_bytes())?;
+    write_output(&files[2], versions.as_bytes())?;
+    Ok(DeOutput {
+        deseq2_version: format!("{DESEQ2_VERSION} (Rust port)"),
+        files,
+        notes: r.notes.clone(),
     })
 }

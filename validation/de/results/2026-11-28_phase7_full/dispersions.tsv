@@ -1,0 +1,7 @@
+run	genes	genewise	fit	MAP	final	any	pct	worst_final	outlier_flips
+afum_condition	9835	4	0	1	1	5	0.051	6.2e-06	0
+afum_strain_condition	9835	2	9034	8843	8749	9777	99.410	2.6e-04	0
+pasilla_condition	12359	2	0	3	3	5	0.040	7.0e-06	0
+pasilla_type_condition	12359	1	0	12	12	13	0.105	5.1e-06	0
+yeast_3v3	6814	0	0	2	2	2	0.029	2.6e-06	0
+yeast_all	6885	0	0	7	7	7	0.102	6.1e-06	0

@@ -21,7 +21,11 @@
 //! - [`glm`] and [`optim`]: the `optim` fallback as a bounded quasi-Newton fit (a documented divergence), contrasts;
 //! - [`cooks`]: Cook's distances and maxCooks; [`filter`]: independent filtering;
 //! - [`pipeline`]: the Wald test and contrasts, the Cook's cutoff and its two-group exception, and the stops for what the
-//!   port does not do yet (a failed parametric trend; cells with 7 or more samples).
+//!   port does not do yet (a failed parametric trend).
+//!
+//! Phase 5: outlier replacement and refit for cells of 7 or more samples ([`pipeline`]).
+//! Phase 7: [`run`], the port on a count matrix and a sample sheet with the output files of `qrnamap de --engine rust`
+//! (shared with the page's worker in qrnamap-wasm).
 //!
 //! Files that follow R's or DESeq2's code say so. R's code is GPL (>= 2) and DESeq2 is LGPL (>= 3); qRNAmap is GPL-3.0.
 
@@ -36,6 +40,7 @@ pub mod optim;
 pub mod prior_table;
 pub mod cooks;
 pub mod pipeline;
+pub mod run;
 pub mod size_factors;
 pub mod smooth;
 pub mod special;

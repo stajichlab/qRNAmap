@@ -55,6 +55,7 @@ fn run_de_uses_the_given_rscript() {
         out: d.path().join("out").join("de"),
         tmpdir: Some(d.path().join("tmp")),
         rscript: Some(fake),
+        engine: Default::default(),
     };
     let e = run_de(&args).unwrap_err().to_string();
     assert!(e.contains("stand-in R"), "{e}");

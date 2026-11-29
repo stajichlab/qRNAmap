@@ -1,0 +1,13 @@
+run	engine	wall_s	max_rss_kb	exit
+afum_condition	r	37.26	909924	0
+afum_condition	rust	0.68	21456	0
+afum_strain_condition	r	15.49	893216	0
+afum_strain_condition	rust	1.53	21544	0
+pasilla_condition	r	16.77	896008	0
+pasilla_condition	rust	0.94	28032	0
+pasilla_type_condition	r	15.91	899776	0
+pasilla_type_condition	rust	1.13	28032	0
+yeast_3v3	r	16.15	863024	0
+yeast_3v3	rust	0.45	15552	0
+yeast_all	r	28.95	835444	0
+yeast_all	rust	3.55	85792	0

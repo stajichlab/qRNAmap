@@ -472,43 +472,8 @@ pub fn deseq_native(request_json: &str) -> String {
         Ok(c) => c,
         Err(e) => return fail("input", format!("contrast: {e}")),
     };
-    if !design.terms().contains(&contrast.factor) {
-        return fail("input", format!("the contrast factor {} is not in the design", contrast.factor));
-    }
-    // Sheet rows in matrix column order.
-    let mut rows = Vec::with_capacity(matrix.samples.len());
-    for name in &matrix.samples {
-        match sheet.samples.iter().find(|s| s.name == *name) {
-            Some(s) => rows.push(s),
-            None => return fail("input", format!("sample {name} of the count matrix is not in the sample sheet")),
-        }
-    }
-    use qrnamap_core::deseq::model_matrix::{model_matrix, Values, Variable};
-    let vars: Vec<Variable> = sheet
-        .columns
-        .iter()
-        .map(|(name, t)| {
-            let raw: Vec<String> = rows.iter().map(|s| s.covariates.get(name).cloned().unwrap_or_default()).collect();
-            let values = match t {
-                ColType::Numeric => Values::Numeric(raw.iter().map(|v| v.trim().parse().unwrap_or(f64::NAN)).collect()),
-                ColType::Factor => Values::Factor(raw.iter().map(|v| v.trim().to_string()).collect()),
-            };
-            Variable { name: name.clone(), values }
-        })
-        .collect();
-    let mm = match model_matrix(&design, &vars, Some((&contrast.factor, &contrast.reference))) {
-        Ok(mm) => mm,
-        Err(e) => return deseq_error(e),
-    };
-    let data: Vec<Vec<f64>> = matrix.counts.iter().map(|r| r.iter().map(|&c| c as f64).collect()).collect();
-    let counts = qrnamap_core::deseq::linalg::Mat::from_rows(&data);
-    let c = qrnamap_core::deseq::pipeline::Contrast {
-        factor: contrast.factor.clone(),
-        numerator: contrast.level.clone(),
-        denominator: contrast.reference.clone(),
-    };
-    let r = match qrnamap_core::deseq::pipeline::deseq(&counts, &mm, &c) {
-        Ok(r) => r,
+    let r = match qrnamap_core::deseq::run::deseq_on_sheet(&matrix, &sheet, &design, &contrast) {
+        Ok(run) => run.result,
         Err(e) => return deseq_error(e),
     };
     let genes_where = |flags: &[bool]| -> Vec<&str> {
@@ -538,7 +503,7 @@ pub fn deseq_native(request_json: &str) -> String {
     }
     json!({
         "ok": true,
-        "method": "DESeq2 method (Rust port of DESeq2 1.50.2 defaults)",
+        "method": qrnamap_core::deseq::run::METHOD,
         "design": design.to_r(),
         "contrast": [contrast.factor, contrast.level, contrast.reference],
         "coefficients": r.coefficients,

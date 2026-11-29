@@ -1,0 +1,6 @@
+afum_condition           padj<0.05 1261 (R 1261), discordant 0; worst rel disp 6.2e-6, |Δβ|/SE 1.0e-5, -log10 p 5.3e-6; optim rows 6 (max |Δ|/SE 8.8e-4, objective better by up to 9.0e-11); Cook's-flagged 60, replaced 0
+afum_strain_condition    padj<0.05 1390 (R 1390), discordant 0; worst rel disp 2.7e-2, |Δβ|/SE 2.2e-4, -log10 p 1.6e-4; optim rows 2 (max |Δ|/SE 3.2e-4, objective better by up to 1.9e-9); Cook's-flagged 0, replaced 0
+pasilla_condition        padj<0.05  845 (R 845), discordant 0; worst rel disp 7.0e-6, |Δβ|/SE 5.1e-6, -log10 p 4.3e-6; optim rows 0 (max |Δ|/SE 0.0e0, objective better by up to 0.0e0); Cook's-flagged 1, replaced 0
+pasilla_type_condition   padj<0.05 1068 (R 1068), discordant 0; worst rel disp 5.1e-6, |Δβ|/SE 7.4e-6, -log10 p 4.1e-6; optim rows 5 (max |Δ|/SE 1.0e-4, objective better by up to 3.1e-9); Cook's-flagged 0, replaced 0
+yeast_3v3                padj<0.05 1844 (R 1844), discordant 0; worst rel disp 2.6e-6, |Δβ|/SE 5.4e-6, -log10 p 2.3e-6; optim rows 0 (max |Δ|/SE 0.0e0, objective better by up to 0.0e0); Cook's-flagged 0, replaced 0
+yeast_all                padj<0.05 5127 (R 5127), discordant 0; worst rel disp 6.1e-6, |Δβ|/SE 6.7e-5, -log10 p 6.1e-6; optim rows 0 (max |Δ|/SE 0.0e0, objective better by up to 0.0e0); Cook's-flagged 0, replaced 0

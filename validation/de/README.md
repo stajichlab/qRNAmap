@@ -23,11 +23,52 @@ COLDATA is a TSV with a `sample` column (the count matrix's column names) and on
 - `test_deseq2_dump.sh`: fixture test of the dumper, the prior table and its check on simulated counts (needs R).
 - `data/afum_azole_gmm.*`: the *A. fumigatus* counts from the page (2026-11-26), the only input not downloadable.
 
+- `rust_engine_full.sh FULL_INPUTS FULL_DUMPS WORK_DIR` (HPCC, in a job, from the repository root): phase 7. On each full
+  dataset, the stage-by-stage checks of `crates/qrnamap-core/tests/deseq_results.rs` against DESeq2's dump
+  (`QRNAMAP_DESEQ_FIXTURES`), then `qrnamap de` with both engines (timed) and `compare_engines.py` on the two
+  `results.csv` files.
+- `compare_engines.py NAME R.results.csv RUST.results.csv [OPTIM_ROWS]`: the design's tolerances on two `results.csv`
+  files; tested in `test_scripts.sh`.
+
 - `deseq2_numeric_reference.R FIXTURE_DIR OUT_DIR` (HPCC): R's values on fixed inputs for the port's numeric building
   blocks (special functions, quantile type 7, BH, lowess, loess with its k-d tree), in
   `crates/qrnamap-core/tests/data/deseq_numeric/`.
 
 ## Results
+
+### 2026-11-28: phase 7, `qrnamap de --engine rust` on the six full datasets
+HPCC job 32558006 (`rust_engine_full.sh` on the phase 1 inputs and DESeq2 1.50.2 dumps); tables in
+`results/2026-11-28_phase7_full/`. The two engines through the command line, `results.csv` against `results.csv`:
+
+| run | genes | padj < 0.05 R / Rust | discordant | worst \|ΔLFC\|/SE | worst lfcSE | worst −log10 p | R engine | Rust engine |
+|---|---|---|---|---|---|---|---|---|
+| *A. fumigatus* `~ condition` (7) | 10,086 | 1,261 / 1,261 | 0 | 2e-10 | 3e-6 | 5e-6 | 37 s, 0.9 GB | 0.7 s, 21 MB |
+| *A. fumigatus* `~ strain + condition` (7) | 10,086 | 1,390 / 1,390 | 0 | 1e-7 | **1.3e-4** | **1.6e-4** | 15 s, 0.9 GB | 1.5 s, 22 MB |
+| pasilla `~ condition` (7) | 14,599 | 845 / 845 | 0 | 2e-9 | 2e-6 | 3e-6 | 17 s, 0.9 GB | 0.9 s, 28 MB |
+| pasilla `~ type + condition` (7) | 14,599 | 1,068 / 1,068 | 0 | 4e-9 | 1e-6 | 1e-6 | 16 s, 0.9 GB | 1.1 s, 28 MB |
+| yeast 3 vs 3 | 7,126 | 1,844 / 1,844 | 0 | 3e-9 | 1e-6 | 2e-6 | 16 s, 0.9 GB | 0.5 s, 16 MB |
+| yeast 42 vs 44 | 7,126 | 5,127 / 5,127 | 0 | 2e-9 | 1e-6 | 3e-6 | 29 s, 0.8 GB | 3.6 s, 86 MB |
+
+(Times: wall clock of the whole command on one HPCC core, R's including its start-up, DESeq2's loading and the VST the
+Rust engine does not make; memory is peak RSS.)
+- Every padj < 0.05 call and the NA pattern of log2FoldChange, pvalue and padj are identical on all six. Optim rows (6,
+  2 and 5) are held to the NA pattern only, as in phase 4.
+- Dispersions (`dispersions.tsv`): on five runs 2 to 13 genes (0.03% to 0.105%) have a gene-wise, MAP or final
+  dispersion more than 1e-6 apart, the worst 7e-6. They are fitDisp's stopping rule (it stops when the log posterior
+  gains less than 1e-6, so the last digits of the optimum depend on the path). Two runs are just over the design's 0.1%:
+  pasilla with type 0.105% (13 of 12,359), yeast 42 vs 44 0.102% (7 of 6,885). No dispersion outlier flag differs.
+- *A. fumigatus* `~ strain + condition` is the one run outside the tolerances, through one gene. For AFUA_6G03690
+  DESeq2's line search stopped after one iteration, which DESeq2 treats as not converged, so the gene went to the grid
+  search (dispGeneEst 0.015234…, bit-identical to the port's own grid estimate for that gene). The port's line search
+  took two iterations and converged (0.014818…, a log posterior higher by 8e-4), so no grid. That gene is in the
+  trend fit, so the trend moves by 4e-5 relative, and with it every gene's fitted and final dispersion (99.4% of genes
+  outside 1e-6, the worst 2.6e-4). Downstream, LFCs are within 1.3e-7·SE, but two genes are just outside lfcSE 1e-4
+  (AFUA_3G09740 1.03e-4, −log10 p 1.6e-4; AFUA_5G12250 1.28e-4); no call changes. The difference is a
+  convergence-threshold decision at the first step (the iteration-count class of phase 3, where it changed no decision);
+  making the port take DESeq2's branch would need DESeq2's floating-point order in the log posterior, not a looser
+  tolerance.
+- The stage report per run (`stages_summary.txt`) is the same check as `cargo test --test deseq_results` with
+  `QRNAMAP_DESEQ_FIXTURES`; it exits non-zero on the full data because of the genes above.
 
 ### 2026-11-28: phase 5, outlier replacement and refit
 `cargo test -p qrnamap-core --test deseq_results -- --nocapture`. With a model-matrix cell of 7 or more samples, the port
