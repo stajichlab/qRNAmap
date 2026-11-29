@@ -1,0 +1,7 @@
+name	genes	compared	optim_rows	worst_lfc_per_se	worst_lfcse_rel	worst_mlog10p_rel	na_mismatch	calls_r	calls_rust	discordant	outside_tolerance
+afum_condition	10086	9829	6	1.6e-10	3.1e-06	5.3e-06	0	1261	1261	0	0
+afum_strain_condition	10086	9833	2	1.3e-07	1.3e-04	1.6e-04	0	1390	1390	0	2
+pasilla_condition	14599	12359	0	1.5e-09	2.0e-06	3.3e-06	0	845	845	0	0
+pasilla_type_condition	14599	12354	5	4.1e-09	9.9e-07	1.1e-06	0	1068	1068	0	0
+yeast_3v3	7126	6814	0	3.1e-09	1.3e-06	2.3e-06	0	1844	1844	0	0
+yeast_all	7126	6885	0	2.2e-09	1.3e-06	2.5e-06	0	5127	5127	0	0

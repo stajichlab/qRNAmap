@@ -164,7 +164,11 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
    in CI). Chromium timings are 0.16 s to 1.2 s for 6,000 to 12,000 genes × 6 to 48 samples
    (`docs/browser/page-v1-measurements.md`); Firefox and WebKit are pending.
 7. `qrnamap de --engine rust`; full validation on the HPCC; results in `validation/de/README.md`. Then the owner decides
-   whether the page drops the "screen" wording and whether the CLI default changes.
+   whether the page drops the "screen" wording and whether the CLI default changes. Done 2026-11-28: on the six full
+   datasets every padj < 0.05 call and NA pattern matches DESeq2, and the Rust engine takes 0.5 to 3.6 s against 15 to
+   37 s for R. Outside the tolerances: 0.102% and 0.105% of genes with a dispersion over 1e-6 on two runs (limit
+   0.1%), and *A. fumigatus* `~ strain + condition`, where one gene goes to DESeq2's grid search but not the port's
+   (lfcSE of two genes 1.0–1.3e-4 apart). *C. neoformans* H99 *lkh1* (GSE233612) is not run yet.
 
 ## Open questions
 

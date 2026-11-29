@@ -173,6 +173,7 @@ fn deseq_matches_deseq2_on_every_fixture() {
         let (mut worst_disp, mut worst_b, mut worst_p, mut optim_diff, mut discordant) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0);
         let mut flagged_r = 0;
         let mut optim_gain = 0.0f64;
+        let (mut disp_outside, mut disp_genes) = (0usize, 0usize);
         for i in 0..gene_names.len() {
             let g = &gene_names[i];
             if r.optim_row_first_fit[i] && !optim[i] {
@@ -196,14 +197,20 @@ fn deseq_matches_deseq2_on_every_fixture() {
             if rel(r.base_mean[i], base_mean[i]) > 1e-12 {
                 fail.push(format!("{g}: baseMean R {} Rust {}", base_mean[i], r.base_mean[i]));
             }
+            let mut outside = false;
             for (got, want, what) in [(r.disp_gene_est[i], disp_gene[i], "dispGeneEst"), (r.disp_fit[i], disp_fit[i], "dispFit"), (r.disp_map[i], disp_map[i], "dispMAP"), (r.dispersion[i], dispersion[i], "dispersion")] {
                 let e = rel(got, want);
                 if got.is_nan() != want.is_nan() || e > 1e-6 {
                     fail.push(format!("{g}: {what} R {want} Rust {got}"));
+                    outside = true;
                 }
                 if e.is_finite() {
                     worst_disp = worst_disp.max(e);
                 }
+            }
+            if !r.all_zero[i] {
+                disp_genes += 1;
+                disp_outside += outside as usize;
             }
             if !r.all_zero[i] && (disp_outlier[i] == "TRUE") != r.disp_outlier[i] {
                 fail.push(format!("{g}: dispOutlier R {} Rust {}", disp_outlier[i], r.disp_outlier[i]));
@@ -271,9 +278,10 @@ fn deseq_matches_deseq2_on_every_fixture() {
         }
         let calls = r.padj.iter().filter(|&&q| q < 0.05).count();
         report.push(format!(
-            "{:24} padj<0.05 {calls:4} (R {}), discordant {discordant}; worst rel disp {worst_disp:.1e}, |Δβ|/SE {worst_b:.1e}, -log10 p {worst_p:.1e}; optim rows {} (max |Δ|/SE {optim_diff:.1e}, objective better by up to {optim_gain:.1e}); Cook's-flagged {flagged_r}, replaced {n_replaced}",
+            "{:24} padj<0.05 {calls:4} (R {}), discordant {discordant}; worst rel disp {worst_disp:.1e} (genes outside 1e-6: {disp_outside} of {disp_genes}, {:.3}%), |Δβ|/SE {worst_b:.1e}, -log10 p {worst_p:.1e}; optim rows {} (max |Δ|/SE {optim_diff:.1e}, objective better by up to {optim_gain:.1e}); Cook's-flagged {flagged_r}, replaced {n_replaced}",
             f.name,
             f.run["n_padj_0.05"],
+            100.0 * disp_outside as f64 / disp_genes.max(1) as f64,
             r.optim_row.iter().filter(|&&o| o).count()
         ));
         if !fail.is_empty() {
