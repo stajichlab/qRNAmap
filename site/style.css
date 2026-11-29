@@ -20,6 +20,8 @@
 html { background: var(--bg); color: var(--fg); }
 body { font: 16px/1.55 system-ui, sans-serif; margin: 0 auto; max-width: 46rem; padding: 2rem 16px 4rem; background: var(--bg); overflow-wrap: break-word; }
 h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
+/* Logo tile in the page title (decorative: the title text names the page). */
+.brand-icon { height: 1.3em; width: 1.3em; vertical-align: -.28em; margin-right: .5rem; }
 h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
 h3 { margin: 1.2rem 0 .3rem; font-size: 1rem; }
 p.lead { margin: 0 0 1.5rem; color: var(--muted); }

@@ -8,11 +8,14 @@
 <script>
 try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 </script>
+<link rel="icon" href="../brand/qrnamap-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../brand/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../brand/apple-touch-icon.png">
 <link rel="stylesheet" href="../style.css?v=__BUILD__">
 </head>
 <body class="wide-page">
 <div class="topbar">
-  <h1>Public RNA-seq data</h1>
+  <h1><img class="brand-icon" src="../brand/qrnamap-icon.svg" alt="" width="36" height="36">Public RNA-seq data</h1>
   <div class="topbar-actions">
     <button type="button" id="btn-start-over" class="button-reset" title="Clear the search, the selection and the table">Start over</button>
     <nav class="themes" aria-label="Colour theme">

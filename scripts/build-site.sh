@@ -7,7 +7,7 @@ set -euo pipefail
 test -f pkg-web/qrnamap_wasm.js && test -f pkg-web/qrnamap_wasm_bg.wasm || { echo "pkg-web is missing: run pixi run build-wasm-web first" >&2; exit 1; }
 test -f site/vendor/kallisto/kallisto.wasm || { echo "site/vendor/kallisto is missing" >&2; exit 1; }
 rm -rf dist-site
-mkdir -p dist-site/analyze dist-site/sheet dist-site/sra dist-site/vendor dist-site/pkg-web
+mkdir -p dist-site/analyze dist-site/sheet dist-site/sra dist-site/vendor dist-site/pkg-web dist-site/brand
 cp site/index.html site/style.css site/theme.js site/testsets.json dist-site/
 # The test-set reads are not part of the site: the page fetches them from the S3 mirror of release testsets-v1
 # (site/analyze/testsets.js). A local site/testsets/ left from an older checkout is not copied.
@@ -16,6 +16,8 @@ cp site/analyze/*.html site/analyze/*.js site/analyze/*.json dist-site/analyze/
 cp crates/genome-catalog/data/genomes-all.json dist-site/analyze/
 cp site/sheet/*.html site/sheet/*.js dist-site/sheet/
 cp site/sra/*.html site/sra/*.js dist-site/sra/
+# Logo and favicons: the source of truth is assets/logo (see assets/logo/build_logo.py).
+cp assets/logo/qrnamap-icon.svg assets/logo/qrnamap-favicon.svg assets/logo/export/favicon.ico assets/logo/export/apple-touch-icon.png dist-site/brand/
 cp site/gz.js site/persist.js site/reference-panel.js dist-site/
 cp site/vendor/fflate.js site/vendor/fflate.LICENSE dist-site/vendor/
 cp -r site/vendor/kallisto dist-site/vendor/kallisto
