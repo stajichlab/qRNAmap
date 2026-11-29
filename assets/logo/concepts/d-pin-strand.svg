@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>qRNAmap concept D: pin on strand</title>
+<rect width="256" height="256" rx="48" fill="#12263A"/>
+<path d="M28 186 C58 126 78 246 108 186 S158 126 188 186 S226 216 232 186" fill="none" stroke="#2BB3A8" stroke-width="18" stroke-linecap="round"/>
+<path d="M128 40 C98 40 80 62 80 88 C80 120 128 160 128 160 C128 160 176 120 176 88 C176 62 158 40 128 40Z" fill="#F28C28"/>
+<circle cx="128" cy="88" r="16" fill="#12263A"/>
+</svg>

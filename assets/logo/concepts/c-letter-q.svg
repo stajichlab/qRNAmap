@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>qRNAmap concept C: q with read tail</title>
+<rect width="256" height="256" rx="48" fill="#12263A"/>
+<circle cx="116" cy="112" r="52" fill="none" stroke="#2BB3A8" stroke-width="28"/>
+<line x1="168" y1="60" x2="168" y2="196" stroke="#2BB3A8" stroke-width="28" stroke-linecap="round"/>
+<path d="M168 196 H212" stroke="#F28C28" stroke-width="28" stroke-linecap="round"/>
+<path d="M80 188 H132" stroke="#F28C28" stroke-width="20" stroke-linecap="round"/>
+</svg>

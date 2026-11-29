@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>qRNAmap concept A: read pileup</title>
+<rect width="256" height="256" rx="48" fill="#12263A"/>
+<g stroke-linecap="round" stroke-width="22" fill="none">
+<line x1="52" y1="66" x2="150" y2="66" stroke="#2BB3A8"/>
+<line x1="108" y1="98" x2="204" y2="98" stroke="#F28C28"/>
+<line x1="52" y1="130" x2="132" y2="130" stroke="#F28C28"/>
+<line x1="92" y1="162" x2="204" y2="162" stroke="#2BB3A8"/>
+<line x1="52" y1="194" x2="116" y2="194" stroke="#2BB3A8"/>
+<line x1="148" y1="194" x2="204" y2="194" stroke="#F28C28"/>
+</g></svg>

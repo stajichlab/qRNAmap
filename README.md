@@ -1,4 +1,9 @@
-# qRNAmap
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/qrnamap-logo-horizontal-dark.svg">
+    <img src="assets/logo/qrnamap-logo-horizontal.svg" alt="qRNAmap" width="420">
+  </picture>
+</h1>
 
 A bulk RNA-seq quantification tool for fungi, available as a Rust command-line tool and as a pure client-side browser application: genome + GFF3 + sample sheet + FASTQ to gene counts (kallisto or Salmon, or HISAT2 + featureCounts) and DESeq2. Licence: GPL-3.0-only.
 

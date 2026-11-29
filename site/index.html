@@ -9,11 +9,14 @@
 // Apply a saved theme choice before the page is drawn. Without a choice, the system setting (prefers-color-scheme) applies.
 try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
 </script>
+<link rel="icon" href="brand/qrnamap-favicon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css?v=__BUILD__">
 </head>
 <body>
 <div class="topbar">
-  <h1>qRNAmap</h1>
+  <h1><img class="brand-icon" src="brand/qrnamap-icon.svg" alt="" width="36" height="36">qRNAmap</h1>
   <nav class="themes" aria-label="Colour theme">
     <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
     <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
