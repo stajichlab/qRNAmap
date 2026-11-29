@@ -1,0 +1,61 @@
+cff-version: 1.2.0
+title: "qRNAmap: bulk RNA-seq quantification and differential expression for fungi"
+message: >-
+  If you use this software, please cite it using the metadata from this file, and cite the tools it runs or
+  reimplements (kallisto, Salmon, HISAT2, featureCounts, DESeq2) as listed under references.
+type: software
+authors:
+  - given-names: Jason E.
+    family-names: Stajich
+    affiliation: University of California-Riverside
+    orcid: 'https://orcid.org/0000-0002-7591-0020'
+repository-code: https://github.com/stajichlab/qRNAmap
+url: https://qrnamap.fungalgenomes.org/
+abstract: >-
+  qRNAmap turns a fungal genome, its GFF3 gene models, a sample sheet and FASTQ files into gene counts (kallisto or
+  Salmon, or HISAT2 and featureCounts) and DESeq2 differential expression. It is a Rust command-line tool with SLURM
+  support, a client-side web page (WebAssembly; reads never leave the browser) and a desktop app. Differential
+  expression runs in DESeq2 in R or in a Rust port of DESeq2 1.50.2's defaults that is checked against DESeq2.
+keywords:
+  - RNA-seq
+  - fungi
+  - gene expression
+  - differential expression
+  - DESeq2
+  - kallisto
+  - WebAssembly
+license: GPL-3.0-only
+version: 0.2.0
+date-released: '2026-11-29'
+references:
+  - type: article
+    title: Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2
+    authors:
+      - family-names: Love
+        given-names: Michael I.
+      - family-names: Huber
+        given-names: Wolfgang
+      - family-names: Anders
+        given-names: Simon
+    journal: Genome Biology
+    volume: 15
+    start: 550
+    year: 2014
+    doi: 10.1186/s13059-014-0550-8
+  - type: article
+    title: Near-optimal probabilistic RNA-seq quantification
+    authors:
+      - family-names: Bray
+        given-names: Nicolas L.
+      - family-names: Pimentel
+        given-names: Harold
+      - family-names: Melsted
+        given-names: Páll
+      - family-names: Pachter
+        given-names: Lior
+    journal: Nature Biotechnology
+    volume: 34
+    start: 525
+    end: 527
+    year: 2016
+    doi: 10.1038/nbt.3519

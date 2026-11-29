@@ -27,9 +27,11 @@ cp pkg-web/qrnamap_wasm.js pkg-web/qrnamap_wasm_bg.wasm dist-site/pkg-web/
 
 # Name every file the page loads with one stamp (a hash of the source content). GitHub Pages lets a browser keep a file for
 # 10 minutes, so an old script could meet a new page. The source files hold the token __BUILD__ for the stamp.
+# sha1sum (Linux, macOS 14+) or shasum (older macOS): the same digest.
+if command -v sha1sum >/dev/null; then sha1() { sha1sum; }; else sha1() { shasum -a 1; }; fi
 STAMP=$(
   { find site -type f ! -name COPIED.md ! -path 'site/testsets/*' | LC_ALL=C sort | xargs cat
-    cat pkg-web/qrnamap_wasm.js pkg-web/qrnamap_wasm_bg.wasm crates/genome-catalog/data/genomes-all.json; } | sha1sum | cut -c1-10
+    cat pkg-web/qrnamap_wasm.js pkg-web/qrnamap_wasm_bg.wasm crates/genome-catalog/data/genomes-all.json; } | sha1 | cut -c1-10
 )
 # Stamp the page and script files (not the vendored kallisto files: they are hash-checked and hold no token).
 # `sed -i.bak` is the form that works with GNU sed and with BSD sed (macOS), which needs an argument
