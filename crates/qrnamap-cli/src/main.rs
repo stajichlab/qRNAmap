@@ -178,6 +178,10 @@ enum Cmd {
         /// environment installs.
         #[arg(long, value_enum, requires = "contrast")]
         shrink: Option<ShrinkArg>,
+        /// The DESeq2 engine of the DE step, as `qrnamap de --engine`: r (DESeq2 in R, needs Rscript) or rust (the
+        /// Rust port of DESeq2 1.50.2's defaults; no R, no VST file, not with --shrink).
+        #[arg(long = "engine", value_enum, default_value = "r", requires = "contrast")]
+        de_engine: EngineArg,
         /// Read pairs per sample above which a warning is printed (spec 11a: a warning in the CLI).
         #[arg(long, default_value_t = 20_000_000)]
         reads_per_sample: u64,
@@ -461,6 +465,15 @@ struct RunFlags {
     /// /bigdata). A /scratch or $SCRATCH path gives a warning: it is job-specific.
     #[arg(long)]
     tmpdir: Option<PathBuf>,
+}
+
+impl EngineArg {
+    fn core(self) -> qrnamap_cli::de::Engine {
+        match self {
+            EngineArg::R => qrnamap_cli::de::Engine::R,
+            EngineArg::Rust => qrnamap_cli::de::Engine::Rust,
+        }
+    }
 }
 
 impl ShrinkArg {
@@ -858,6 +871,7 @@ fn run(cli: Cli) -> Result<(), String> {
             design,
             contrast,
             shrink,
+            de_engine,
             reads_per_sample,
             keep_sam,
             step,
@@ -930,6 +944,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 design,
                 contrast,
                 shrink: shrink.map(ShrinkArg::core),
+                de_engine: de_engine.core(),
                 keep_sam,
                 step,
                 mito_contigs: mito_contig,
@@ -1021,10 +1036,7 @@ fn run(cli: Cli) -> Result<(), String> {
             engine,
         } => {
             let shrink = shrink.map(ShrinkArg::core);
-            let engine = match engine {
-                EngineArg::R => qrnamap_cli::de::Engine::R,
-                EngineArg::Rust => qrnamap_cli::de::Engine::Rust,
-            };
+            let engine = engine.core();
             let args = qrnamap_cli::de::DeArgs {
                 counts,
                 samples,
