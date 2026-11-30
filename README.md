@@ -39,6 +39,13 @@ DESeq2 (`QRNAMAP_RSCRIPT`, PATH, Homebrew, CRAN's R.framework, `/usr/bin`, pixi 
 `qrnamap de`, shows the results in the volcano plot next to the quick screen, and keeps every output file in its scratch
 folder.
 
+## Releases
+
+Binaries are attached to each [GitHub release](https://github.com/stajichlab/qRNAmap/releases): the command-line tool
+for Linux x86_64 and macOS (Apple silicon and Intel), and the desktop app (macOS `.dmg`, Linux `.deb` and `.AppImage`).
+What changed: [RELEASE_NOTES.md](RELEASE_NOTES.md). Releases are built by `.github/workflows/release.yml` when a release
+is published; the tag must equal the version in `Cargo.toml` (`v0.2.0`).
+
 ## Install and build (CLI)
 
 The tools (kallisto, Salmon, HISAT2, featureCounts, gffread, R with DESeq2, Rust) come from the pixi
@@ -457,6 +464,20 @@ Two validation records are in the repository. Both ran on the UCR HPCC cluster.
   - Salmon overhang options (section "Overhang options", commit `4b8487f`): with `--salmon-softclip-overhangs --salmon-min-score-fraction 0.5`, zero-count gene values pooled 2,168, RPL41A 2,271 to 5,717 reads per sample, Spearman with the authors' counts 0.943655, DE Jaccard with the authors' published DE 0.780152 (`validation/amb/results_salmon_overhang/summary.tsv`).
 - No ground-truth comparison was made. The authors' tables are another pipeline's output, not a truth. The
   numbers show agreement between methods, not accuracy.
+
+## Citing and licence
+
+Cite qRNAmap with the metadata in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository"), and cite the tools
+it runs or reimplements: kallisto, Salmon, HISAT2 and featureCounts as used, and DESeq2 (Love, Huber and Anders 2014)
+for differential expression, in R or through the Rust port.
+
+qRNAmap is GPL-3.0-only ([LICENSE](LICENSE)). Third-party components in the web page, the desktop app and the
+binaries (which embed the page):
+- kallisto 0.52.0 compiled to WebAssembly (BSD-2-Clause), with Bifrost, BooPHF, CRoaring, libdivide, zlib and the
+  genomics-wasm runtime (MIT): licences and provenance in [site/vendor/kallisto/](site/vendor/kallisto/);
+- fflate (MIT): [site/vendor/fflate.LICENSE](site/vendor/fflate.LICENSE);
+- the DESeq2 port in `crates/qrnamap-core/src/deseq/` follows DESeq2 1.50.2 (LGPL ≥ 3) and R's `lowess`/`loess`
+  (GPL ≥ 2); the files that follow them say so.
 
 ## Layout
 
