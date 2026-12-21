@@ -65,12 +65,13 @@ pub struct RunArgs {
     pub design: Option<String>,
     pub contrast: Option<String>,
     pub shrink: Option<Shrink>,
+    /// The DESeq2 engine of the DE step (`qrnamap de --engine`).
+    pub de_engine: Engine,
     pub keep_sam: bool,
     pub step: Step,
     /// Extra contig names flagged mitochondrial in `genes.tsv.zst` (`--mito-contig`).
     pub mito_contigs: Vec<String>,
     pub force: bool,
-    pub engine: Engine,
     pub allow_sheet_change: bool,
 }
 
@@ -225,6 +226,16 @@ pub fn check_de_plan(
         samples: names,
     };
     check_design(sheet, &contrast, &stand_in).map_err(RunError::DesignCheck)
+}
+
+/// `--engine rust` has no lfcShrink: refuse the combination before any tool runs, not after the counts.
+pub fn check_engine_options(engine: Engine, shrink: Option<Shrink>) -> Result<(), RunError> {
+    if engine == Engine::Rust && shrink.is_some() {
+        return Err(RunError::Design(
+            "--shrink needs DESeq2 in R (lfcShrink is not in the Rust port): use --engine r, or leave out --shrink".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// R29-13: a warning when the run directory `out` (absolute) is on node-local scratch: under
@@ -738,11 +749,7 @@ fn check_inputs(args: &RunArgs) -> Result<SampleSheet, RunError> {
     cfg.mode = args.mode;
     check_samples(&sheet.samples, &cfg, args.mode)?;
     check_de_plan(&sheet, args.design.as_deref(), args.contrast.as_deref())?;
-    if args.engine == Engine::Rust && args.shrink.is_some() {
-        return Err(RunError::Design(
-            "the Rust engine does not support --shrink; use --engine r".into(),
-        ));
-    }
+    check_engine_options(args.de_engine, args.shrink)?;
     Ok(sheet)
 }
 
@@ -878,7 +885,7 @@ fn finish(
             out: out.join(DE_PREFIX),
             tmpdir: args.tmpdir.clone(),
             rscript: None,
-            engine: args.engine,
+            engine: args.de_engine,
         };
         let r = run_de(&de).map_err(RunError::De)?;
         res.deseq2_version = Some(r.deseq2_version);
@@ -954,7 +961,7 @@ fn strand_word(s: Strandedness) -> &'static str {
 
 /// The programs the jobs start by name: kallisto or salmon (quant, from `quantifier`);
 /// hisat2-build (a Python script, so also `python`, and the `hisat2-build-s` it runs),
-/// hisat2-align-s and featureCounts (align); Rscript with a contrast. `quantifier` is not used
+/// hisat2-align-s and featureCounts (align); Rscript with a contrast and the R engine. `quantifier` is not used
 /// in align mode. The qrnamap binary is called by its absolute path.
 pub fn required_tools(mode: Mode, quantifier: Quantifier, with_de: bool) -> Vec<&'static str> {
     let mut v = match mode {
@@ -1044,11 +1051,8 @@ pub fn slurm_plan(args: &RunArgs, opts: &SlurmOptions, n_samples: usize) -> Resu
         if let Some(s) = args.shrink {
             run_args.extend(["--shrink".into(), s.name().into()]);
         }
-        match args.engine {
-            Engine::R => {}
-            Engine::Rust => {
-                run_args.extend(["--engine".into(), "rust".into()]);
-            }
+        if args.de_engine == Engine::Rust {
+            run_args.extend(["--engine".into(), "rust".into()]);
         }
     }
     if args.allow_sheet_change {
@@ -1099,7 +1103,7 @@ pub fn slurm_plan(args: &RunArgs, opts: &SlurmOptions, n_samples: usize) -> Resu
     let tools = required_tools(
         args.mode,
         c.quantifier,
-        args.contrast.is_some() && args.engine == Engine::R,
+        args.contrast.is_some() && args.de_engine == Engine::R,
     );
     let tool_dirs = crate::slurm::resolve_tool_dirs(
         &tools,

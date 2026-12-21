@@ -360,6 +360,42 @@ fn run_end_to_end_quant_on_mini_fixture() {
     );
 }
 
+/// `run --contrast ... --engine rust`: the DE step runs the Rust port of DESeq2 with no Rscript on PATH, and writes
+/// no VST file.
+#[test]
+fn run_quant_with_the_rust_engine_needs_no_r() {
+    let Some(kallisto) = common::require_tool("kallisto") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let sh = mini_sheet(d);
+    let (g, gff) = mini();
+    let out = d.join("run");
+    // PATH with kallisto only.
+    let bin = d.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(&kallisto, bin.join("kallisto")).unwrap();
+    let o = qrnamap(
+        &[
+            "run", "--samples", s(&sh), "--reference", s(&g), "--gff", s(&gff), "--mode", "quant", "--out", s(&out),
+            "--tmpdir", s(&d.join("tmp")), "--contrast", "condition,treated,control", "--engine", "rust",
+        ],
+        Some(&bin),
+    );
+    let (stdout, stderr) = ok(&o);
+    assert!(stdout.contains("DESeq2 1.50.2 (Rust port)"), "{stdout}\n{stderr}");
+    for f in ["deseq2.results.csv", "deseq2.normalized.csv", "deseq2.versions.txt"] {
+        assert!(out.join(f).is_file(), "{f}\n{stderr}");
+    }
+    assert!(!out.join("deseq2.vst.csv").exists());
+    let versions = fs::read_to_string(out.join("deseq2.versions.txt")).unwrap();
+    assert!(versions.contains("engine: rust"), "{versions}");
+    let res = fs::read_to_string(out.join("deseq2.results.csv")).unwrap();
+    assert!(res.starts_with("\"gene\",\"baseMean\""), "{res}");
+    assert!(res.contains("\"geneA\""), "{res}");
+}
+
 /// The reviewer's two C1 inputs for one sample S1 of 10,000 simulated pairs: (a) R2 `.gz` cut
 /// at half its bytes; (b) plain R1 of 10,000 records with R2 of 2,000 records. Returns the two
 /// sheet paths.

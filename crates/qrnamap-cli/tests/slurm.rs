@@ -1685,3 +1685,41 @@ fn slurm_without_flags_is_unchanged() {
         assert_eq!(got, want, "{quantifier}: scripts differ from main");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// --engine: the DESeq2 engine of the DE step
+
+#[test]
+fn slurm_forwards_de_engine() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let tools = d.join("tools");
+    stub_tools(&tools, &["kallisto"], &d.join("log"));
+    let path = tools.to_str().unwrap();
+    // The R engine (the default) needs Rscript.
+    let o = generate(d, "quant", path, &["--contrast", "condition,trt,ctl"]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("Rscript"), "{err}");
+    // The Rust engine does not, and the scripts pass it on to the final step.
+    let o = generate(d, "quant", path, &["--contrast", "condition,trt,ctl", "--engine", "rust"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let fin = read_script(d, "final.sbatch");
+    assert!(fin.contains("'--engine' 'rust'"), "{fin}");
+    let prep = read_script(d, "prepare.sbatch");
+    assert!(!prep.contains("Rscript"), "{prep}");
+    // --shrink needs R: refused before any script is written.
+    fs::remove_dir_all(d.join("run")).unwrap();
+    let o = generate(d, "quant", path, &["--contrast", "condition,trt,ctl", "--engine", "rust", "--shrink", "normal"]);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("--shrink needs DESeq2 in R"), "{err}");
+    assert!(!d.join("run").join("slurm").exists(), "no scripts after the refusal");
+    // --engine needs --contrast.
+    let o = generate(d, "quant", path, &["--engine", "rust"]);
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--contrast"));
+    // The default engine is not written into the scripts.
+    stub_tools(&tools, &["kallisto", "Rscript"], &d.join("log"));
+    let o = generate(d, "quant", path, &["--contrast", "condition,trt,ctl"]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(!read_script(d, "final.sbatch").contains("--engine"));
+}

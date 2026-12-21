@@ -182,6 +182,10 @@ qrnamap strand-check --samples samples.tsv --reference genome.fna.gz --gff genes
 qrnamap run --samples samples.tsv --reference genome.fna.gz --gff genes.gff.gz --mode quant \
   --out run/ --strandedness reverse --contrast condition,ko,wild_type
 
+# The same with the Rust port of DESeq2 for the DE step (no R needed; --engine also works with --slurm)
+qrnamap run --samples samples.tsv --reference genome.fna.gz --gff genes.gff.gz --mode quant \
+  --out run/ --strandedness reverse --contrast condition,ko,wild_type --engine rust
+
 # SLURM scripts instead of running (the run directory must be on shared storage).
 # The jobs put temporary files in node-local $SCRATCH: run submit.sh from a login shell.
 qrnamap run --samples samples.tsv --reference genome.fna.gz --gff genes.gff.gz --mode align \

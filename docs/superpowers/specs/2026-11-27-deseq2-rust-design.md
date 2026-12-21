@@ -164,7 +164,8 @@ grid-search genes, `optim` rows, Cook's-flagged genes, filtered genes; notes).
    the page offers the quick screen and the DESeq2 method (Rust, in `de-worker.js`), and in the desktop app DESeq2 in
    R. The wasm32 build matches DESeq2 on every fixture within the tolerances (`crates/qrnamap-wasm/tests/deseq.test.mjs`,
    in CI). Chromium timings are 0.16 s to 1.2 s for 6,000 to 12,000 genes × 6 to 48 samples
-   (`docs/browser/page-v1-measurements.md`); Firefox and WebKit are pending.
+   (`docs/browser/page-v1-measurements.md`). Firefox and WebKit timings: skipped (owner, 2026-11-29); Firefox runs the page
+   tests in CI.
 7. `qrnamap de --engine rust`; full validation on the HPCC; results in `validation/de/README.md`. Then the owner decides
    whether the page drops the "screen" wording and whether the CLI default changes. Done 2026-11-28: on the six full
    datasets every padj < 0.05 call and NA pattern matches DESeq2, and the Rust engine takes 0.5 to 3.6 s against 15 to
