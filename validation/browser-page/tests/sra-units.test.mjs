@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, chmodSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -109,7 +109,25 @@ test('sample names are safe and unique; samples.tsv has the folder and the covar
 
 // The generated script runs with a PATH that holds only the system tools and `extra` (stub SRA tools, aria2c), so the
 // result does not depend on what happens to be installed.
-const SYSTEM_PATH = '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin';
+function makeCleanSystemPath() {
+  const cleanDir = mkdtempSync(join(tmpdir(), 'sra-syspath-'));
+  for (const dir of ['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin']) {
+    if (!existsSync(dir)) continue;
+    try {
+      for (const file of readdirSync(dir)) {
+        if (file === 'aria2c') continue;
+        const target = join(cleanDir, file);
+        if (!existsSync(target)) {
+          try {
+            symlinkSync(join(dir, file), target);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+  return cleanDir;
+}
+const SYSTEM_PATH = makeCleanSystemPath();
 const runScript = (script, args, env = {}) => execFileSync('bash', [script, ...args],
   { encoding: 'utf8', stdio: 'pipe', env: { HOME: process.env.HOME, PATH: SYSTEM_PATH, ...env } });
 const md5 = (p) => createHash('md5').update(readFileSync(p)).digest('hex');
