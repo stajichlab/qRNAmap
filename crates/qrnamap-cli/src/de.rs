@@ -397,7 +397,7 @@ pub fn run_de(args: &DeArgs) -> Result<DeOutput, DeRunError> {
     let prefix = abs(&args.out)?;
     remove_old_outputs(&prefix)?;
     let sheet_text = read_table(&args.samples)?;
-    let sheet = SampleSheet::parse(&sheet_text).map_err(|errs| {
+    let sheet = SampleSheet::parse_covariates(&sheet_text).map_err(|errs| {
         let lines: Vec<String> = errs.iter().map(|e| format!("  {e}")).collect();
         DeRunError::Sheet(format!(
             "sample sheet {}:\n{}",

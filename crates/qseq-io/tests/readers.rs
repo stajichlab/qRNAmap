@@ -46,6 +46,22 @@ fn a_truncated_last_record_is_an_error_at_finish() {
 }
 
 #[test]
+fn fastq_separator_not_plus_is_error() {
+    let text = "@r1\nACGT\n-\nIIII\n";
+    let err = FastqReader::new(text.as_bytes()).next().unwrap().unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(err.to_string().contains("does not start with '+'"));
+}
+
+#[test]
+fn fastq_sequence_quality_length_mismatch_is_error() {
+    let text = "@r1\nACGT\n+\nII\n";
+    let err = FastqReader::new(text.as_bytes()).next().unwrap().unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(err.to_string().contains("does not match quality length"));
+}
+
+#[test]
 fn nothing_is_returned_until_a_whole_record_has_arrived() {
     let mut chunker = FastqChunker::new();
 
@@ -166,6 +182,14 @@ fn fasta_multiline_and_lowercase_kept() {
     let contigs = read_fasta(text.as_bytes()).unwrap();
 
     assert_eq!(contigs, vec![("c1".to_string(), b"ACgtacGT".to_vec())]);
+}
+
+#[test]
+fn fasta_sequence_before_header_is_error() {
+    let text = "ACGT\n>c1\nACGT\n";
+    let err = read_fasta(text.as_bytes()).unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(err.to_string().contains("before first header"));
 }
 
 #[test]

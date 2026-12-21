@@ -100,3 +100,58 @@ fn null_or_absent_optional_fields_and_unknown_fields_are_accepted() {
     assert_eq!(c.genomes[0].genes, None);
     assert!(c.genomes[0].gff.is_none());
 }
+
+#[test]
+fn catalog_invariants_hold_for_builtin() {
+    use std::collections::HashSet;
+    let c = builtin();
+    let mut seen_accessions = HashSet::new();
+
+    for g in &c.genomes {
+        // Unique accession
+        assert!(
+            seen_accessions.insert(&g.accession),
+            "duplicate accession in catalog: {}",
+            g.accession
+        );
+
+        // Genome size > 0
+        assert!(g.genome_size > 0, "{}: genome_size is 0", g.accession);
+
+        // FASTA checks
+        assert!(
+            g.fasta.url.starts_with("https://"),
+            "{}: FASTA URL must be https: {}",
+            g.accession,
+            g.fasta.url
+        );
+        assert!(
+            g.fasta.bytes > 0,
+            "{}: FASTA bytes must be > 0",
+            g.accession
+        );
+        let fasta_basename = g.fasta.url.split('/').last().unwrap();
+        assert_eq!(
+            g.fasta.name, fasta_basename,
+            "{}: FASTA name does not match URL basename",
+            g.accession
+        );
+
+        // GFF checks if present
+        if let Some(ref gff) = g.gff {
+            assert!(
+                gff.url.starts_with("https://"),
+                "{}: GFF URL must be https: {}",
+                g.accession,
+                gff.url
+            );
+            assert!(gff.bytes > 0, "{}: GFF bytes must be > 0", g.accession);
+            let gff_basename = gff.url.split('/').last().unwrap();
+            assert_eq!(
+                gff.name, gff_basename,
+                "{}: GFF name does not match URL basename",
+                g.accession
+            );
+        }
+    }
+}

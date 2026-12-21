@@ -226,7 +226,10 @@ pub fn unlisted_genes(
 impl CountMatrix {
     /// Tab-separated text. Header `gene\t<sample>...`, then one row per gene. Ends with a newline.
     pub fn to_tsv(&self) -> String {
-        let mut s = String::from("gene");
+        use std::fmt::Write;
+        let est_bytes = (self.genes.len() + 1) * (self.samples.len() * 8 + 32);
+        let mut s = String::with_capacity(est_bytes);
+        s.push_str("gene");
         for name in &self.samples {
             s.push('\t');
             s.push_str(name);
@@ -235,8 +238,7 @@ impl CountMatrix {
         for (g, row) in self.genes.iter().zip(&self.counts) {
             s.push_str(g);
             for c in row {
-                s.push('\t');
-                s.push_str(&c.to_string());
+                let _ = write!(s, "\t{c}");
             }
             s.push('\n');
         }

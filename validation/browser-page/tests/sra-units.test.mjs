@@ -109,7 +109,7 @@ test('sample names are safe and unique; samples.tsv has the folder and the covar
 
 // The generated script runs with a PATH that holds only the system tools and `extra` (stub SRA tools, aria2c), so the
 // result does not depend on what happens to be installed.
-const SYSTEM_PATH = '/usr/local/bin:/usr/bin:/bin';
+const SYSTEM_PATH = '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin';
 const runScript = (script, args, env = {}) => execFileSync('bash', [script, ...args],
   { encoding: 'utf8', stdio: 'pipe', env: { HOME: process.env.HOME, PATH: SYSTEM_PATH, ...env } });
 const md5 = (p) => createHash('md5').update(readFileSync(p)).digest('hex');

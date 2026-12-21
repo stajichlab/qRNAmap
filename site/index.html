@@ -33,7 +33,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
 <h2>What qRNAmap is</h2>
 <ul>
   <li>The command-line tool wraps kallisto or Salmon (transcript quantification), or HISAT2 with featureCounts (alignment), and then DESeq2. It runs on a laptop or as SLURM jobs on a cluster.</li>
-  <li>The web page runs kallisto in your browser. It needs no server and no install, and your reads do not leave your computer.</li>
+  <li>The web page runs kallisto in your browser. It needs no server and no install, and your reads do not leave your computer. Derived data (counts, gene labels, sample names) is saved locally in your browser's IndexedDB so you can resume, and can be removed at any time with "Reset / Clear".</li>
   <li>The desktop app (Linux and macOS) is the same page with kallisto run on your computer: it counts every read at full speed and can run DESeq2 through R.</li>
 </ul>
 

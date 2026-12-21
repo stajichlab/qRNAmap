@@ -425,11 +425,90 @@ pub fn build_native_index_file(kallisto: &Path, fasta: &Path, target: &Path, thr
     Ok(fs::metadata(target).map(|m| m.len()).unwrap_or(0))
 }
 
+#[cfg(unix)]
+fn user_scratch_name() -> String {
+    let uid = unsafe { libc::getuid() };
+    format!("qrnamap_desktop_{uid}")
+}
+
+#[cfg(not(unix))]
+fn user_scratch_name() -> String {
+    let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
+    format!("qrnamap_desktop_{user}")
+}
+
 /// The folder of the desktop app's scratch files (the page's index, native indexes, checks).
+/// On Unix, creates a mode 0700 directory owned by the current user to prevent cross-user symlink or reading attacks.
 pub fn scratch_dir() -> Result<PathBuf, String> {
-    let dir = std::env::temp_dir().join("qrnamap_desktop");
-    fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    let dir = std::env::temp_dir().join(user_scratch_name());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::fs::PermissionsExt;
+
+        if let Ok(meta) = fs::symlink_metadata(&dir) {
+            if meta.file_type().is_symlink() {
+                return Err(format!("scratch directory {} is an insecure symlink", dir.display()));
+            }
+            if !meta.is_dir() {
+                return Err(format!("scratch path {} is not a directory", dir.display()));
+            }
+            let my_uid = unsafe { libc::getuid() };
+            if meta.uid() != my_uid {
+                return Err(format!("scratch directory {} is owned by UID {} (expected {})", dir.display(), meta.uid(), my_uid));
+            }
+            if meta.permissions().mode() & 0o077 != 0 {
+                let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o700));
+            }
+        } else {
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(false).mode(0o700);
+            if let Err(e) = builder.create(&dir) {
+                if let Ok(meta) = fs::symlink_metadata(&dir) {
+                    if meta.file_type().is_symlink() || !meta.is_dir() {
+                        return Err(format!("scratch directory creation failed: {e}"));
+                    }
+                } else {
+                    return Err(format!("cannot create scratch directory {}: {e}", dir.display()));
+                }
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    }
     Ok(dir)
+}
+
+/// Validate an external URL before opening with the system handler.
+/// Disallows credentials, non-http/https schemes, and loopback/local addresses (localhost, 127.0.0.1, ::1).
+pub fn is_safe_external_url(raw: &str) -> Result<bool, String> {
+    if !raw.starts_with("http://") && !raw.starts_with("https://") {
+        return Err("disallowed scheme: only http and https are allowed".to_string());
+    }
+    let parsed: tauri::Url = raw.parse().map_err(|e| format!("invalid URL: {e}"))?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("disallowed URL credentials".to_string());
+    }
+    let host = parsed.host_str().ok_or_else(|| "missing host".to_string())?;
+    let lower_host = host.to_ascii_lowercase();
+    if lower_host == "localhost"
+        || lower_host.ends_with(".localhost")
+        || lower_host == "0.0.0.0"
+        || lower_host == "::1"
+        || lower_host == "[::1]"
+        || lower_host.starts_with("127.")
+    {
+        return Err("access to local/loopback addresses is prohibited".to_string());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if ip.is_loopback() || ip.is_unspecified() {
+            return Err("access to loopback addresses is prohibited".to_string());
+        }
+    }
+    Ok(true)
 }
 
 /// Run `cmd` to the end, keeping its `Child` in `RUNNING_QUANT` so `cancel_native_quant` can kill it.
@@ -489,11 +568,8 @@ pub mod commands {
 
     #[tauri::command]
     pub fn open_url(url: String) -> Result<(), String> {
-        if url.starts_with("http://") || url.starts_with("https://") {
-            open::that(&url).map_err(|e| e.to_string())
-        } else {
-            Err("disallowed scheme".to_string())
-        }
+        is_safe_external_url(&url)?;
+        open::that(&url).map_err(|e| e.to_string())
     }
 
     #[tauri::command]
@@ -559,8 +635,7 @@ pub mod commands {
             .get("x-qrnamap-gzip")
             .and_then(|v| v.to_str().ok())
             == Some("1");
-        let scratch_dir = std::env::temp_dir().join("qrnamap_desktop");
-        fs::create_dir_all(&scratch_dir).map_err(|e| format!("cannot create scratch dir: {e}"))?;
+        let scratch_dir = scratch_dir()?;
         let target_idx = scratch_dir.join("transcripts.idx");
         write_index_bytes(&target_idx, bytes, gz)?;
         let size = fs::metadata(&target_idx).map(|m| m.len()).unwrap_or(0);
@@ -662,8 +737,7 @@ pub mod commands {
 
     #[tauri::command(async)]
     pub fn prepare_native_index(req: PrepareIndexRequest) -> Result<PrepareIndexResponse, String> {
-        let scratch_dir = std::env::temp_dir().join("qrnamap_desktop");
-        fs::create_dir_all(&scratch_dir).map_err(|e| format!("cannot create scratch dir: {e}"))?;
+        let scratch_dir = scratch_dir()?;
 
         if let Some(ref path_str) = req.index_path {
             let p = resolve_path_str(path_str, None);
@@ -804,7 +878,7 @@ pub mod commands {
                     .map_err(|e| format!("cannot canonicalize out dir {}: {e}", resolved.display()))?
             }
             None => {
-                let temp_base = std::env::temp_dir().join("qrnamap_quant");
+                let temp_base = scratch_dir()?.join("quant");
                 fs::create_dir_all(&temp_base)
                     .map_err(|e| format!("cannot create temp quant dir {}: {e}", temp_base.display()))?;
                 temp_base
@@ -1142,13 +1216,17 @@ pub fn run() {
                 .resizable(true)
                 .on_navigation(|url| {
                     if url.scheme() == "http" || url.scheme() == "https" {
-                        let _ = open::that(url.as_str());
+                        if is_safe_external_url(url.as_str()).is_ok() {
+                            let _ = open::that(url.as_str());
+                        }
                         return false;
                     }
                     true
                 })
                 .on_new_window(|url, _features| {
-                    if url.scheme() == "http" || url.scheme() == "https" {
+                    if (url.scheme() == "http" || url.scheme() == "https")
+                        && is_safe_external_url(url.as_str()).is_ok()
+                    {
                         let _ = open::that(url.as_str());
                     }
                     tauri::webview::NewWindowResponse::Deny
@@ -1196,6 +1274,38 @@ mod tests {
         assert_eq!(major_minor("0.46.1"), Some((0, 46)));
         assert_eq!(major_minor("kallisto (unknown version)"), None);
         assert_eq!(major_minor(PAGE_KALLISTO_VERSION), Some((0, 52)));
+    }
+
+    #[test]
+    fn test_is_safe_external_url() {
+        assert!(is_safe_external_url("https://www.ncbi.nlm.nih.gov/geo/").is_ok());
+        assert!(is_safe_external_url("https://github.com/stajichlab/qRNAmap").is_ok());
+        assert!(is_safe_external_url("http://example.com/test").is_ok());
+
+        assert!(is_safe_external_url("http://localhost:8080").is_err());
+        assert!(is_safe_external_url("http://foo.localhost").is_err());
+        assert!(is_safe_external_url("http://127.0.0.1:3000/").is_err());
+        assert!(is_safe_external_url("http://127.1.2.3/").is_err());
+        assert!(is_safe_external_url("http://0.0.0.0/").is_err());
+        assert!(is_safe_external_url("http://[::1]/").is_err());
+        assert!(is_safe_external_url("file:///etc/passwd").is_err());
+        assert!(is_safe_external_url("javascript:alert(1)").is_err());
+        assert!(is_safe_external_url("https://user:pass@example.com/").is_err());
+    }
+
+    #[test]
+    fn test_scratch_dir_security() {
+        let dir = scratch_dir().unwrap();
+        assert!(dir.is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            use std::os::unix::fs::PermissionsExt;
+            let meta = fs::symlink_metadata(&dir).unwrap();
+            assert!(!meta.file_type().is_symlink());
+            assert_eq!(meta.uid(), unsafe { libc::getuid() });
+            assert_eq!(meta.permissions().mode() & 0o077, 0);
+        }
     }
 
     #[test]

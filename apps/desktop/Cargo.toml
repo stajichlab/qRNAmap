@@ -35,3 +35,6 @@ flate2 = "1"
 rfd = "0.15"
 ureq = "2"
 md5 = "0.7"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

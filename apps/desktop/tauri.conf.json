@@ -15,10 +15,10 @@
     "frontendDist": "../../dist-site"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' tauri:; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://s3-west.nrp-nautilus.io https://ftp.ncbi.nlm.nih.gov https://ftp.sra.ebi.ac.uk https://ftp.ebi.ac.uk https://sra-pub-run-odp.s3.amazonaws.com blob: data:; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'"
     }
   },
   "bundle": {

@@ -8,6 +8,9 @@ const STORE = 'kv';
 
 export function storeAvailable() {
   try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('qrnamap.nostore') === '1') {
+      return false;
+    }
     return typeof indexedDB !== 'undefined' && indexedDB !== null && !new URLSearchParams(location.search).has('nostore');
   } catch (error) {
     return false;
