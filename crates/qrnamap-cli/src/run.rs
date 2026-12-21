@@ -25,7 +25,7 @@ use qrnamap_core::{
 };
 use qseq_io::FastqReader;
 
-use crate::de::{run_de, DeArgs, DeRunError};
+use crate::de::{run_de, DeArgs, DeRunError, Engine};
 use crate::io::{open_input, InputError};
 use crate::pipeline::{
     align_sample, check_samples, gene_list_from_gff, prepare_align, prepare_quant, quant_sample,
@@ -37,6 +37,8 @@ use crate::slurm::{write_slurm_scripts, Plan, SlurmError};
 
 /// Completion marker of the prepare step, in the run directory.
 pub const PREPARED_MARKER: &str = ".prepared";
+/// Sample sheet marker of the prepare step, in the run directory.
+pub const PREPARED_SAMPLES_MARKER: &str = ".prepared.samples";
 /// DESeq2 output prefix in the run directory.
 pub const DE_PREFIX: &str = "deseq2";
 /// Default design when `--contrast` is given without `--design`.
@@ -68,6 +70,8 @@ pub struct RunArgs {
     /// Extra contig names flagged mitochondrial in `genes.tsv.zst` (`--mito-contig`).
     pub mito_contigs: Vec<String>,
     pub force: bool,
+    pub engine: Engine,
+    pub allow_sheet_change: bool,
 }
 
 /// SLURM options of `run --slurm`.
@@ -393,9 +397,71 @@ pub fn write_prepared_marker(
     Ok(())
 }
 
-/// Remove `<out>/.prepared`. Plain `quant` and `align` call this before they build an index in
+/// Write `<out>/.prepared.samples` recording the stamp of the sample sheet.
+pub fn write_prepared_samples_marker(out: &Path, samples_path: &Path) -> Result<(), RunError> {
+    let st = stamp("samples", samples_path).map_err(|reason| RunError::NotPrepared {
+        dir: out.to_path_buf(),
+        reason,
+    })?;
+    let ps = st
+        .path
+        .to_str()
+        .ok_or_else(|| RunError::NonUtf8Path(st.path.clone()))?;
+    if ps.contains(['\n', '\r']) {
+        return Err(RunError::UnsupportedPath(st.path.clone()));
+    }
+    let text = format!("samples\t{}\t{}\t{}\t{ps}\n", st.size, st.secs, st.nanos);
+    write_output(&out.join(PREPARED_SAMPLES_MARKER), text.as_bytes())?;
+    Ok(())
+}
+
+/// Check `<out>/.prepared.samples` against `samples_path`.
+pub fn check_prepared_samples(
+    out: &Path,
+    samples_path: &Path,
+    allow_change: bool,
+) -> Result<(), RunError> {
+    if allow_change {
+        return Ok(());
+    }
+    let p = out.join(PREPARED_SAMPLES_MARKER);
+    if !p.exists() {
+        return Ok(());
+    }
+    let not = |reason: String| RunError::NotPrepared {
+        dir: out.to_path_buf(),
+        reason,
+    };
+    let text = fs::read_to_string(&p).map_err(|e| not(format!("marker {}: {e}", p.display())))?;
+    let line = text
+        .lines()
+        .next()
+        .ok_or_else(|| not("empty samples marker".into()))?;
+    let f: Vec<&str> = line.split('\t').collect();
+    if f.len() < 5 || f[0] != "samples" {
+        return Err(not("malformed samples marker".into()));
+    }
+    let (size, secs, nanos): (u64, u64, u32) = match (f[1].parse(), f[2].parse(), f[3].parse()) {
+        (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+        _ => return Err(not("malformed timestamps in samples marker".into())),
+    };
+    let rec_path = PathBuf::from(f[4]);
+    let now = stamp("samples", samples_path).map_err(not)?;
+    if now.path != rec_path || now.size != size || now.secs != secs || now.nanos != nanos {
+        return Err(not(format!(
+            "sample sheet differs from prepare step (prepared from {}, given {}). \
+             Run with --force to re-prepare, or pass --allow-sheet-change",
+            rec_path.display(),
+            now.path.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Remove `<out>/.prepared` and `<out>/.prepared.samples`. Plain `quant` and `align` call this before they build an index in
 /// `<out>`, so a marker never describes an index it did not see built.
 pub fn remove_prepared_marker(out: &Path) -> Result<(), RunError> {
+    let _ = remove_if_present(&out.join(PREPARED_SAMPLES_MARKER));
     remove_if_present(&out.join(PREPARED_MARKER))
 }
 
@@ -672,6 +738,11 @@ fn check_inputs(args: &RunArgs) -> Result<SampleSheet, RunError> {
     cfg.mode = args.mode;
     check_samples(&sheet.samples, &cfg, args.mode)?;
     check_de_plan(&sheet, args.design.as_deref(), args.contrast.as_deref())?;
+    if args.engine == Engine::Rust && args.shrink.is_some() {
+        return Err(RunError::Design(
+            "the Rust engine does not support --shrink; use --engine r".into(),
+        ));
+    }
     Ok(sheet)
 }
 
@@ -679,6 +750,7 @@ fn check_inputs(args: &RunArgs) -> Result<SampleSheet, RunError> {
 /// DESeq2 files. Called before the first tool runs.
 fn remove_old_run_outputs(out: &Path, sheet: &SampleSheet) -> Result<(), RunError> {
     remove_if_present(&out.join(PREPARED_MARKER))?;
+    remove_if_present(&out.join(PREPARED_SAMPLES_MARKER))?;
     crate::pipeline::remove_old_genes_table(out)?;
     crate::pipeline::remove_old_mapping_summary(out)?;
     for s in &sheet.samples {
@@ -705,6 +777,7 @@ fn try_reuse_prepared(
     out: &Path,
     scratch: &Scratch,
 ) -> Option<Prepared> {
+    check_prepared_samples(out, &args.samples, args.allow_sheet_change).ok()?;
     let mut cfg = args.config.clone();
     cfg.mode = args.mode;
     match args.mode {
@@ -769,6 +842,7 @@ fn prepare(
     let (fa, t2g) = (out.join("transcripts.fa.zst"), out.join("tx2gene.tsv.zst"));
     let inputs = marker_inputs(args.mode, &args.reference, &args.gff, Some((&fa, &t2g)));
     write_prepared_marker(out, args.mode, run_quantifier(args), &inputs)?;
+    write_prepared_samples_marker(out, &args.samples)?;
     Ok((sheet, ctx))
 }
 
@@ -804,7 +878,7 @@ fn finish(
             out: out.join(DE_PREFIX),
             tmpdir: args.tmpdir.clone(),
             rscript: None,
-            engine: Default::default(),
+            engine: args.engine,
         };
         let r = run_de(&de).map_err(RunError::De)?;
         res.deseq2_version = Some(r.deseq2_version);
@@ -828,6 +902,7 @@ pub fn run_local(
             let (fa, t2g) = (out.join("transcripts.fa.zst"), out.join("tx2gene.tsv.zst"));
             let inputs = marker_inputs(args.mode, &args.reference, &args.gff, Some((&fa, &t2g)));
             check_prepared(&out, args.mode, run_quantifier(args), &inputs)?;
+            check_prepared_samples(&out, &args.samples, args.allow_sheet_change)?;
             check_counts_not_stale(&out, &sheet)?;
             finish(args, &out, &sheet, warn)
         }
@@ -969,6 +1044,15 @@ pub fn slurm_plan(args: &RunArgs, opts: &SlurmOptions, n_samples: usize) -> Resu
         if let Some(s) = args.shrink {
             run_args.extend(["--shrink".into(), s.name().into()]);
         }
+        match args.engine {
+            Engine::R => {}
+            Engine::Rust => {
+                run_args.extend(["--engine".into(), "rust".into()]);
+            }
+        }
+    }
+    if args.allow_sheet_change {
+        run_args.push("--allow-sheet-change".into());
     }
     if args.keep_sam {
         run_args.push("--keep-sam".into());
@@ -1012,7 +1096,11 @@ pub fn slurm_plan(args: &RunArgs, opts: &SlurmOptions, n_samples: usize) -> Resu
             task_args.push("--keep-sam".into());
         }
     }
-    let tools = required_tools(args.mode, c.quantifier, args.contrast.is_some());
+    let tools = required_tools(
+        args.mode,
+        c.quantifier,
+        args.contrast.is_some() && args.engine == Engine::R,
+    );
     let tool_dirs = crate::slurm::resolve_tool_dirs(
         &tools,
         &opts.tool_paths,

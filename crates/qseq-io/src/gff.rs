@@ -345,6 +345,8 @@ pub fn parse_gff3<R: BufRead>(reader: R) -> Result<GeneModel, GffError> {
     let mut feats: Vec<Feat> = Vec::new();
     let mut child_recs: Vec<ChildRec> = Vec::new();
     let mut mito_contigs: BTreeSet<String> = BTreeSet::new();
+    let mut prev_cols_0_to_7: Option<Vec<String>> = None;
+    let mut prev_id: Option<String> = None;
     for (idx, line) in reader.lines().enumerate() {
         let line = line?;
         let lineno = idx + 1;
@@ -375,6 +377,16 @@ pub fn parse_gff3<R: BufRead>(reader: R) -> Result<GeneModel, GffError> {
             .filter_map(|kv| kv.trim().split_once('='))
             .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
             .collect();
+
+        let line_id = attrs.iter().find(|(k, _)| k == "ID").map(|(_, v)| v.clone());
+        let is_continuation = match (&prev_cols_0_to_7, &prev_id) {
+            (Some(prev), Some(pid)) if cols[0..8] == prev[..] => {
+                line_id.is_none() || line_id.as_deref() == Some(pid.as_str())
+            }
+            (Some(prev), None) if cols[0..8] == prev[..] => line_id.is_none(),
+            _ => false,
+        };
+
         let feat = Feat {
             line: lineno,
             kind: cols[2].to_string(),
@@ -389,6 +401,22 @@ pub fn parse_gff3<R: BufRead>(reader: R) -> Result<GeneModel, GffError> {
             } else {
                 (None, None)
             };
+            if is_continuation {
+                if let Some(last_child) = child_recs.last_mut() {
+                    for p in parents {
+                        if !last_child.parents.contains(&p) {
+                            last_child.parents.push(p);
+                        }
+                    }
+                    if last_child.protein_id.is_none() {
+                        last_child.protein_id = protein_id;
+                    }
+                    if last_child.product.is_none() {
+                        last_child.product = product;
+                    }
+                    continue;
+                }
+            }
             child_recs.push(ChildRec {
                 line: lineno,
                 kind: feat.kind,
@@ -400,6 +428,12 @@ pub fn parse_gff3<R: BufRead>(reader: R) -> Result<GeneModel, GffError> {
                 product,
             });
         } else {
+            if is_continuation {
+                if let Some(last_feat) = feats.last_mut() {
+                    last_feat.attrs.extend(feat.attrs);
+                    continue;
+                }
+            }
             if feat.kind == "region"
                 && matches!(
                     feat.get("genome").as_deref(),
@@ -410,6 +444,8 @@ pub fn parse_gff3<R: BufRead>(reader: R) -> Result<GeneModel, GffError> {
             }
             feats.push(feat);
         }
+        prev_cols_0_to_7 = Some(cols[0..8].iter().map(|s| s.to_string()).collect());
+        prev_id = line_id;
     }
 
     // Pass 2: index features by ID (first occurrence wins) and attach children.

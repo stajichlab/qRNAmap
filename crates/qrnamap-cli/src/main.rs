@@ -187,6 +187,12 @@ enum Cmd {
         /// Force re-preparation of index and transcripts even if the output directory is already prepared.
         #[arg(long)]
         force: bool,
+        /// Allow the sample sheet to differ from the prepare step.
+        #[arg(long)]
+        allow_sheet_change: bool,
+        /// r: DESeq2 in R with Rscript. rust: the Rust port of DESeq2 in this process.
+        #[arg(long, value_enum, default_value = "r", requires = "contrast")]
+        engine: EngineArg,
         /// Run only a part: prepare (reference files, index, removal of old outputs) or final
         /// (matrix and DESeq2). The SLURM scripts use these.
         #[arg(long, value_enum, default_value = "all")]
@@ -728,6 +734,7 @@ fn run(cli: Cli) -> Result<(), String> {
             gff,
             mito_contig,
         } => {
+            let samples_path = samples.clone();
             let samples = load_sheet(&samples)?;
             let mut cfg = run.config(Mode::Quant);
             cfg.quantifier = quantifier_or_default(quantifier);
@@ -770,6 +777,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     cfg,
                 )
                 .map_err(|x| x.to_string())?;
+                qrnamap_cli::run::check_prepared_samples(&out, &samples_path, false)
+                    .map_err(|x| x.to_string())?;
                 check_fastq_files(&samples).map_err(e)?;
                 ctx
             } else {
@@ -804,6 +813,7 @@ fn run(cli: Cli) -> Result<(), String> {
             keep_sam,
             mito_contig,
         } => {
+            let samples_path = samples.clone();
             let samples = load_sheet(&samples)?;
             let mut cfg = run.config(Mode::Align);
             cfg.max_intron = max_intron;
@@ -823,6 +833,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     keep_sam,
                 )
                 .map_err(|x| x.to_string())?;
+                qrnamap_cli::run::check_prepared_samples(&out, &samples_path, false)
+                    .map_err(|x| x.to_string())?;
                 check_fastq_files(&samples).map_err(e)?;
                 ctx
             } else {
@@ -864,6 +876,8 @@ fn run(cli: Cli) -> Result<(), String> {
             reads_per_sample,
             keep_sam,
             force,
+            allow_sheet_change,
+            engine,
             step,
             slurm,
             samples_per_task,
@@ -923,6 +937,10 @@ fn run(cli: Cli) -> Result<(), String> {
                 StepArg::Prepare => Step::Prepare,
                 StepArg::Final => Step::Final,
             };
+            let engine = match engine {
+                EngineArg::R => qrnamap_cli::de::Engine::R,
+                EngineArg::Rust => qrnamap_cli::de::Engine::Rust,
+            };
             let args = RunArgs {
                 samples,
                 reference,
@@ -938,6 +956,8 @@ fn run(cli: Cli) -> Result<(), String> {
                 step,
                 mito_contigs: mito_contig,
                 force,
+                engine,
+                allow_sheet_change,
             };
             if slurm {
                 let qrnamap_bin = match qrnamap_bin {

@@ -126,6 +126,13 @@ fn fasta_names_are_the_first_header_word_and_bases_keep_case_and_are_joined() {
 }
 
 #[test]
+fn fasta_strips_inner_and_trailing_whitespace() {
+    let text = ">chr1\nAC GT\tTG  CA \r\nAA\n";
+    let contigs = read_fasta(text.as_bytes()).unwrap();
+    assert_eq!(contigs, vec![("chr1".to_string(), b"ACGTTGCAAA".to_vec())]);
+}
+
+#[test]
 fn fastq_reader_gives_each_read_name_and_sequence_in_order() {
     let text = "@r1 extra\nACGT\n+\nIIII\n@r2\nGGGGCC\n+\nIIIIII\n";
 

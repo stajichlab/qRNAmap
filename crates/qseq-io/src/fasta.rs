@@ -12,7 +12,7 @@ pub fn read_fasta<R: BufRead>(reader: R) -> io::Result<Vec<(String, Vec<u8>)>> {
             let name = header.split_whitespace().next().unwrap_or("").to_string();
             contigs.push((name, Vec::new()));
         } else if let Some((_, seq)) = contigs.last_mut() {
-            seq.extend(line.trim().bytes());
+            seq.extend(line.bytes().filter(|b| !b.is_ascii_whitespace()));
         }
     }
     Ok(contigs)

@@ -468,6 +468,69 @@ fn quant_and_run_quant_refuse_truncated_gz_and_short_mate() {
 }
 
 #[test]
+fn align_and_run_align_refuse_truncated_gz_and_short_mate() {
+    if !common::require_tools(&["hisat2-build", "hisat2-align-s", "featureCounts"]) {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let (trunc, short) = c1_sheets(d);
+    let (g, gff) = mini();
+    let tmp = d.join("tmp");
+    for (sheet, want) in [(&trunc, "truncated"), (&short, "10000")] {
+        let out = d.join("a");
+        let err = fail(&qrnamap(
+            &[
+                "align",
+                "--samples",
+                s(sheet),
+                "--reference",
+                s(&g),
+                "--gff",
+                s(&gff),
+                "--out",
+                s(&out),
+                "--tmpdir",
+                s(&tmp),
+            ],
+            None,
+        ));
+        assert!(
+            err.contains("sample 'S1'") && err.contains(want),
+            "align {}: {err}",
+            sheet.display()
+        );
+        assert!(!out.join("S1.genecounts.tsv.zst").exists());
+        let out = d.join("ra");
+        let err = fail(&qrnamap(
+            &[
+                "run",
+                "--samples",
+                s(sheet),
+                "--reference",
+                s(&g),
+                "--gff",
+                s(&gff),
+                "--mode",
+                "align",
+                "--out",
+                s(&out),
+                "--tmpdir",
+                s(&tmp),
+            ],
+            None,
+        ));
+        assert!(
+            err.contains("sample 'S1'") && err.contains(want),
+            "run align {}: {err}",
+            sheet.display()
+        );
+        assert!(!out.join("S1.genecounts.tsv.zst").exists());
+        assert!(!out.join("counts.tsv.zst").exists());
+    }
+}
+
+#[test]
 fn run_end_to_end_align_with_task_slices() {
     if !common::require_tools(&["hisat2-build", "hisat2-align-s", "featureCounts"]) {
         return;
@@ -2123,4 +2186,136 @@ fn run_step_all_reuses_prepared_index_unless_force() {
         !sample_count.exists(),
         "force must remove old sample counts before re-preparing"
     );
+}
+
+#[test]
+fn prepare_records_samples_marker_and_detects_sheet_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let sh = mini_sheet(d);
+    let (g, gff) = mini();
+    let out = d.join("run");
+    let tmp = d.join("tmp");
+
+    // 1. Run --step prepare
+    let a_prep = [
+        "run",
+        "--samples",
+        s(&sh),
+        "--reference",
+        s(&g),
+        "--gff",
+        s(&gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&out),
+        "--tmpdir",
+        s(&tmp),
+        "--step",
+        "prepare",
+    ];
+    ok(&qrnamap(&a_prep, None));
+    assert!(out.join(".prepared").is_file());
+    assert!(out.join(".prepared.samples").is_file());
+
+    // 2. Modify sample sheet (e.g. touch or rewrite with different content)
+    let alt_sheet = d.join("samples_modified.tsv");
+    let content = fs::read_to_string(&sh).unwrap();
+    fs::write(&alt_sheet, format!("{content}# comment\n")).unwrap();
+
+    // 3. Try to run --step final with modified sheet -> should fail
+    let a_final_bad = [
+        "run",
+        "--samples",
+        s(&alt_sheet),
+        "--reference",
+        s(&g),
+        "--gff",
+        s(&gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&out),
+        "--tmpdir",
+        s(&tmp),
+        "--step",
+        "final",
+    ];
+    let err = fail(&qrnamap(&a_final_bad, None));
+    assert!(
+        err.contains("sample sheet differs from prepare step"),
+        "expected sheet diff error, got: {err}"
+    );
+
+    // 4. Run --step final with --allow-sheet-change -> passes the sample check
+    let a_final_allow = [
+        "run",
+        "--samples",
+        s(&alt_sheet),
+        "--reference",
+        s(&g),
+        "--gff",
+        s(&gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&out),
+        "--tmpdir",
+        s(&tmp),
+        "--step",
+        "final",
+        "--allow-sheet-change",
+    ];
+    let err2 = fail(&qrnamap(&a_final_allow, None));
+    assert!(
+        !err2.contains("sample sheet differs from prepare step"),
+        "expected bypass with --allow-sheet-change, got: {err2}"
+    );
+}
+
+#[test]
+fn run_quant_with_rust_engine_no_r() {
+    if common::require_tool("kallisto").is_none() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let sh = mini_sheet(d);
+    let (g, gff) = mini();
+    let out = d.join("run");
+    let tmp = d.join("tmp");
+
+    let a = [
+        "run",
+        "--samples",
+        s(&sh),
+        "--reference",
+        s(&g),
+        "--gff",
+        s(&gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&out),
+        "--tmpdir",
+        s(&tmp),
+        "--contrast",
+        "condition,treated,control",
+        "--engine",
+        "rust",
+    ];
+    let (stdout, _stderr) = ok(&qrnamap(&a, None));
+    assert!(stdout.contains("DESeq2 (engine: rust)") || stdout.contains("DESeq2 "), "{stdout}");
+    for f in [
+        "deseq2.results.csv",
+        "deseq2.normalized.csv",
+        "deseq2.versions.txt",
+    ] {
+        assert!(out.join(f).is_file(), "{f} must exist");
+    }
+    // VST is not produced by the Rust engine
+    assert!(!out.join("deseq2.vst.csv").exists());
+    let res = fs::read_to_string(out.join("deseq2.results.csv")).unwrap();
+    assert!(res.contains("geneA"), "{res}");
 }

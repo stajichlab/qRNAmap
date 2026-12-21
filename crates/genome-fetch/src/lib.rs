@@ -150,14 +150,19 @@ pub(crate) fn save(
     let part_path = out_dir.join(format!("{final_name}.part"));
     let result = (|| -> Result<u64, FetchError> {
         let file = BufWriter::new(File::create(&part_path)?);
+        let limit = match expected {
+            Some(exp) => exp.saturating_add(1),
+            None => 5 * 1024 * 1024 * 1024, // 5 GiB safety cap
+        };
+        let mut bounded_reader = (&mut reader).take(limit);
         let received = if gzip {
             let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
-            let n = io::copy(&mut reader, &mut encoder)?;
+            let n = io::copy(&mut bounded_reader, &mut encoder)?;
             encoder.finish()?.flush()?;
             n
         } else {
             let mut file = file;
-            let n = io::copy(&mut reader, &mut file)?;
+            let n = io::copy(&mut bounded_reader, &mut file)?;
             file.flush()?;
             n
         };
@@ -169,6 +174,12 @@ pub(crate) fn save(
                     actual: received,
                 });
             }
+        } else if received >= limit {
+            return Err(FetchError::Http {
+                url: final_name.to_string(),
+                status: None,
+                message: format!("download exceeded safety limit of {limit} bytes"),
+            });
         }
         fs::rename(&part_path, &final_path)?;
         Ok(received)
