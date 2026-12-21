@@ -54,6 +54,19 @@ fn single_end_has_empty_fastq2() {
 }
 
 #[test]
+fn parse_covariates_does_not_require_fastq1() {
+    let t = "sample\tcondition\ns1\tctrl\ns2\ttreat\n";
+    // parse() fails because fastq1 is missing
+    assert!(SampleSheet::parse(t).is_err());
+    // parse_covariates() succeeds
+    let sh = SampleSheet::parse_covariates(t).unwrap();
+    assert_eq!(sh.samples.len(), 2);
+    assert_eq!(sh.samples[0].name, "s1");
+    assert_eq!(sh.samples[0].covariates.get("condition").unwrap(), "ctrl");
+    assert!(sh.samples[0].fastq1.is_empty());
+}
+
+#[test]
 fn duplicate_sample_is_error() {
     let t = "sample\tfastq1\ns1\ta.fq\ns1\tb.fq\n";
     assert_eq!(errs(t), vec![SheetError::DuplicateSample("s1".into())]);

@@ -78,6 +78,27 @@ fn ncbi_download_checks_size() {
     );
 }
 
+#[test]
+fn ncbi_download_bounds_received_bytes_when_server_sends_more() {
+    let s = ncbi_server();
+    let dir = tempfile::tempdir().unwrap();
+    // Catalog says 10 bytes, but server actually has FASTA (which is > 10 bytes)
+    let g = genome(&s.base, 10, false);
+    let err = fetch_ncbi(&g, dir.path()).unwrap_err();
+    match err {
+        FetchError::SizeMismatch { expected, actual, .. } => {
+            assert_eq!(expected, 10);
+            assert_eq!(actual, 11, "reader was bounded to expected + 1");
+        }
+        other => panic!("wrong error: {other}"),
+    }
+    assert_eq!(
+        fs::read_dir(dir.path()).unwrap().count(),
+        0,
+        "no file may remain on bounded overflow"
+    );
+}
+
 /// FungiDB organism list JSON pointing at the given FASTA and GFF URLs.
 fn organism_json(fasta: &str, gff: &str) -> Vec<u8> {
     format!(r#"{{"records":[{{"attributes":{{"primary_key":"Testus fungus","URLGenomeFasta":"{fasta}","URLgff":"{gff}"}}}}]}}"#).into_bytes()

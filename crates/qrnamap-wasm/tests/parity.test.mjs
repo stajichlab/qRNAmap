@@ -17,11 +17,16 @@ import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const wasm = require(join(process.cwd(), 'pkg-node', 'qrnamap_wasm.js'));
-const CLI = process.env.QRNAMAP_BIN;
-const FIX = process.env.QRNAMAP_FIXTURES || '/bigdata/stajichlab/jstajich/projects/qRNAmap_data/spike0/fixtures';
-const FASTA_GZ = join(FIX, 'genomes/yeast/GCF_000146045.2_R64_genomic.fna.gz');
-const GFF_GZ = join(FIX, 'genomes/yeast/GCF_000146045.2_R64_genomic.gff.gz');
-const ABUNDANCE = join(FIX, 'native/kallisto/abundance.tsv');
+const CLI = process.env.QRNAMAP_BIN || join(process.cwd(), 'target', 'debug', 'qrnamap');
+const FIX = process.env.QRNAMAP_FIXTURES || join(process.cwd(), 'crates/qrnamap-wasm/tests/data');
+let FASTA_GZ = join(FIX, 'genome.fa.gz');
+let GFF_GZ = join(FIX, 'genes.gff3.gz');
+let ABUNDANCE = join(FIX, 'abundance.tsv');
+if (!existsSync(FASTA_GZ)) {
+  FASTA_GZ = join(FIX, 'genomes/yeast/GCF_000146045.2_R64_genomic.fna.gz');
+  GFF_GZ = join(FIX, 'genomes/yeast/GCF_000146045.2_R64_genomic.gff.gz');
+  ABUNDANCE = join(FIX, 'native/kallisto/abundance.tsv');
+}
 const have = [FASTA_GZ, GFF_GZ, ABUNDANCE].every(existsSync);
 const skip = !have && process.env.QRNAMAP_REQUIRE_TOOLS !== '1' ? 'fixtures not found' : false;
 if (!have && !skip) throw new Error(`fixtures missing under ${FIX}`);
@@ -42,9 +47,10 @@ test('build_transcriptome gives the bytes of `qrnamap transcripts`', { skip }, (
   const dir = mkdtempSync(join(tmpdir(), 'qrnamap-wasm-'));
   try {
     run(CLI, ['transcripts', '--reference', FASTA_GZ, '--gff', GFF_GZ,
-      '--out', join(dir, 't.fa'), '--tx2gene', join(dir, 't2g.tsv'), '--genes-table', join(dir, 'genes.tsv')]);
+      '--out', join(dir, 't.fa'), '--tx2gene', join(dir, 't2g.tsv'), '--genes-table', join(dir, 'genes.tsv'),
+      '--gene-info', join(dir, 'gene_info.tsv')]);
     const t = wasm.build_transcriptome(gunzipSync(readFileSync(FASTA_GZ)), gunzipSync(readFileSync(GFF_GZ)).toString());
-    assert.ok(t.n_transcripts > 6000);
+    assert.ok(t.n_transcripts > 0);
     assert.ok(Buffer.from(t.fasta).equals(readFileSync(join(dir, 't.fa'))), 'transcripts.fa differs');
     assert.equal(t.tx2gene, readFileSync(join(dir, 't2g.tsv'), 'utf8'), 'tx2gene differs');
     assert.equal(t.genes_tsv, readFileSync(join(dir, 'genes.tsv'), 'utf8'), 'genes table differs');
@@ -121,7 +127,7 @@ test('gene_counts and assemble_matrix give the bytes of `qrnamap matrix`', { ski
     run(CLI, ['matrix', '--out', dir, '--samples', join(dir, 'samples.tsv'),
       '--genes-from', 'tx2gene', join(dir, 't2g.tsv.zst')]);
     const cli = run('zstd', ['-dc', join(dir, 'counts.tsv.zst')]).toString();
-    assert.ok(cli.split('\n').length > 6000);
+    assert.ok(cli.split('\n').length > 1);
     assert.equal(m.tsv, cli, 'counts.tsv differs');
   } finally {
     rmSync(dir, { recursive: true, force: true });

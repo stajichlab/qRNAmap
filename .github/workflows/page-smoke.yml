@@ -8,7 +8,20 @@
 name: Site smoke
 on:
   push:
-    branches: [page-v1]
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'scripts/build-site.sh'
+      - 'crates/qrnamap-wasm/**'
+      - 'crates/qrnamap-core/**'
+      - 'crates/qseq-io/**'
+      - 'crates/genome-catalog/**'
+      - 'Cargo.lock'
+      - 'validation/browser-page/smoke/**'
+      - 'validation/browser-page/tests/**'
+      - 'validation/browser-page/fixtures/**'
+      - '.github/workflows/page-smoke.yml'
+  pull_request:
     paths:
       - 'site/**'
       - 'scripts/build-site.sh'

@@ -116,7 +116,7 @@ impl fmt::Display for SheetError {
 
 impl std::error::Error for SheetError {}
 
-fn is_sample_name(s: &str) -> bool {
+pub fn is_sample_name(s: &str) -> bool {
     let mut it = s.chars();
     matches!(it.next(), Some(c) if c.is_ascii_alphabetic())
         && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
@@ -198,6 +198,15 @@ impl SampleSheet {
     ///
     /// If the header has errors, row checks are skipped.
     pub fn parse(tsv: &str) -> Result<SampleSheet, Vec<SheetError>> {
+        Self::parse_internal(tsv, true)
+    }
+
+    /// Parse a sheet for differential expression, requiring only `sample` and covariate columns (no `fastq1` needed).
+    pub fn parse_covariates(tsv: &str) -> Result<SampleSheet, Vec<SheetError>> {
+        Self::parse_internal(tsv, false)
+    }
+
+    fn parse_internal(tsv: &str, require_fastq: bool) -> Result<SampleSheet, Vec<SheetError>> {
         // A UTF-8 byte order mark (Excel "CSV UTF-8") is not part of the first cell.
         let tsv = tsv.strip_prefix('\u{feff}').unwrap_or(tsv);
         let mut lines = tsv
@@ -231,9 +240,14 @@ impl SampleSheet {
             }
             cols.push((name.to_string(), numeric));
         }
-        for req in ["sample", "fastq1"] {
-            if !seen.contains(req) {
-                errors.push(SheetError::MissingColumn(req.into()));
+        let required: &[&str] = if require_fastq {
+            &["sample", "fastq1"]
+        } else {
+            &["sample"]
+        };
+        for req in required {
+            if !seen.contains(*req) {
+                errors.push(SheetError::MissingColumn((*req).into()));
             }
         }
         if !errors.is_empty() {
@@ -242,7 +256,7 @@ impl SampleSheet {
 
         let idx = |n: &str| cols.iter().position(|(c, _)| c == n);
         let i_sample = idx("sample").unwrap();
-        let i_f1 = idx("fastq1").unwrap();
+        let i_f1 = idx("fastq1");
         let i_f2 = idx("fastq2");
         let columns: Vec<(String, ColType)> = cols
             .iter()
@@ -273,14 +287,19 @@ impl SampleSheet {
             } else if !names.insert(name.to_string()) {
                 errors.push(SheetError::DuplicateSample(name.into()));
             }
-            let f1_cell = cells[i_f1];
-            if f1_cell.is_empty() {
-                errors.push(SheetError::EmptyValue {
-                    sample: name.into(),
-                    column: "fastq1".into(),
-                });
-            }
-            let fastq1 = split_list(f1_cell, name, "fastq1", &mut errors);
+            let fastq1 = match i_f1 {
+                Some(i) => {
+                    let f1_cell = cells[i];
+                    if f1_cell.is_empty() && require_fastq {
+                        errors.push(SheetError::EmptyValue {
+                            sample: name.into(),
+                            column: "fastq1".into(),
+                        });
+                    }
+                    split_list(f1_cell, name, "fastq1", &mut errors)
+                }
+                None => Vec::new(),
+            };
             let fastq2 = match i_f2 {
                 Some(i) => split_list(cells[i], name, "fastq2", &mut errors),
                 None => Vec::new(),

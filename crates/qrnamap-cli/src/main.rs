@@ -188,6 +188,12 @@ enum Cmd {
         /// Keep a zstd copy of each SAM (align mode).
         #[arg(long)]
         keep_sam: bool,
+        /// Force re-preparation of index and transcripts even if the output directory is already prepared.
+        #[arg(long)]
+        force: bool,
+        /// Allow the sample sheet to differ from the prepare step.
+        #[arg(long)]
+        allow_sheet_change: bool,
         /// Run only a part: prepare (reference files, index, removal of old outputs) or final
         /// (matrix and DESeq2). The SLURM scripts use these.
         #[arg(long, value_enum, default_value = "all")]
@@ -738,6 +744,7 @@ fn run(cli: Cli) -> Result<(), String> {
             gff,
             mito_contig,
         } => {
+            let samples_path = samples.clone();
             let samples = load_sheet(&samples)?;
             let mut cfg = run.config(Mode::Quant);
             cfg.quantifier = quantifier_or_default(quantifier);
@@ -780,6 +787,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     cfg,
                 )
                 .map_err(|x| x.to_string())?;
+                qrnamap_cli::run::check_prepared_samples(&out, &samples_path, false)
+                    .map_err(|x| x.to_string())?;
                 check_fastq_files(&samples).map_err(e)?;
                 ctx
             } else {
@@ -814,6 +823,7 @@ fn run(cli: Cli) -> Result<(), String> {
             keep_sam,
             mito_contig,
         } => {
+            let samples_path = samples.clone();
             let samples = load_sheet(&samples)?;
             let mut cfg = run.config(Mode::Align);
             cfg.max_intron = max_intron;
@@ -833,6 +843,8 @@ fn run(cli: Cli) -> Result<(), String> {
                     keep_sam,
                 )
                 .map_err(|x| x.to_string())?;
+                qrnamap_cli::run::check_prepared_samples(&out, &samples_path, false)
+                    .map_err(|x| x.to_string())?;
                 check_fastq_files(&samples).map_err(e)?;
                 ctx
             } else {
@@ -874,6 +886,8 @@ fn run(cli: Cli) -> Result<(), String> {
             de_engine,
             reads_per_sample,
             keep_sam,
+            force,
+            allow_sheet_change,
             step,
             slurm,
             samples_per_task,
@@ -948,6 +962,8 @@ fn run(cli: Cli) -> Result<(), String> {
                 keep_sam,
                 step,
                 mito_contigs: mito_contig,
+                force,
+                allow_sheet_change,
             };
             if slurm {
                 let qrnamap_bin = match qrnamap_bin {

@@ -5,7 +5,7 @@
 name: Browser page
 on:
   push:
-    branches: [page-v1]
+    branches: [main]
     paths:
       - 'validation/browser-page/measure/**'
       - '!validation/browser-page/measure/results/**'

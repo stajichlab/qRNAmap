@@ -1726,7 +1726,9 @@ pub fn align_sample(sample: &Sample, ctx: &AlignContext) -> Result<SampleResult,
     fs::create_dir_all(&sample_dir).map_err(io_err(&sample_dir))?;
     let sdir = ctx.scratch.dir(name)?;
     let mut guard = ScratchGuard(Some(sdir.clone()));
-    let staged = stage_reads(sample, false, false, &ctx.scratch, &mut guard)?.sample;
+    let staged = stage_reads(sample, false, true, &ctx.scratch, &mut guard)?;
+    let _input_pairs = check_read_counts(sample, &staged.counts)?;
+    let staged = staged.sample;
 
     let sam = sdir.join(format!("{name}.sam"));
     let call = hisat2_align(

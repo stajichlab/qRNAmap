@@ -16,6 +16,7 @@ flate2 = "1"
 genome-catalog = { path = "../genome-catalog" }
 genome-fetch = { path = "../genome-fetch" }
 open = "5.4.5"
+percent-encoding = "2.3"
 qrnamap-core = { path = "../qrnamap-core" }
 qseq-io = { path = "../qseq-io" }
 rust-embed = { version = "8.14.0", features = ["include-exclude"] }

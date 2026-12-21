@@ -445,6 +445,54 @@ fn versions_file_has_deseq2_and_r_versions() {
 }
 
 #[test]
+fn de_runs_with_sheet_without_fastq_columns() {
+    if !r_ready() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let counts_p = dir.path().join("counts.tsv");
+    let sheet_p = dir.path().join("coldata.tsv");
+    let out_p = dir.path().join("out").join("de");
+
+    let m = synth(&NAMES);
+    std::fs::write(&counts_p, m.to_tsv()).unwrap();
+
+    let mut sheet_text = String::from("sample\tcondition\n");
+    for (i, name) in NAMES.iter().enumerate() {
+        let cond = if i < 3 { "control" } else { "treated" };
+        sheet_text.push_str(&format!("{name}\t{cond}\n"));
+    }
+    std::fs::write(&sheet_p, sheet_text).unwrap();
+
+    let out = Command::new(env!("CARGO_BIN_EXE_qrnamap"))
+        .arg("de")
+        .arg("--counts")
+        .arg(&counts_p)
+        .arg("--samples")
+        .arg(&sheet_p)
+        .args([
+            "--design",
+            "~ condition",
+            "--contrast",
+            "condition,treated,control",
+            "--out",
+        ])
+        .arg(&out_p)
+        .arg("--tmpdir")
+        .arg(dir.path().join("tmp"))
+        .output()
+        .unwrap();
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let (_, rows) = read_csv(&dir.path().join("out/de.results.csv"));
+    assert_eq!(rows.len(), 200);
+}
+
+#[test]
 fn numeric_covariate_design_runs() {
     if !r_ready() {
         return;

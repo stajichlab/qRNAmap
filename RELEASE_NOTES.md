@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.2.0 (beta), 2026-11-29
+## v0.2.0 (beta), 2026-12-21
 
 The first tagged release. qRNAmap is still a beta: results, file formats and limits may change between versions.
 Check results you publish with DESeq2 in R.
@@ -19,6 +19,7 @@ Check results you publish with DESeq2 in R.
 - **Web page**, no install: <https://qrnamap.fungalgenomes.org/analyze/>.
 
 ### What is in it
+- **Security & Integrity Hardening**: Pre-built genome index SHA-256 verification and restricted index base URLs; desktop app sandboxing with strict CSP, capabilities permissions, and private user scratch directory; path traversal guards across fetch and native quant; parser validation in FASTA, FASTQ, and sample sheets; and DOM-XSS protections on dynamic SVG/HTML visualizations.
 - **Web page** (WebAssembly, reads never leave the browser): fungal genomes from NCBI and pre-built kallisto indexes,
   kallisto in the browser (several samples at a time), streamed counting of whole FASTQ files, count table with gene
   descriptions, PCA and correlation heatmap, downloads of the count matrix and of the matching CLI commands.

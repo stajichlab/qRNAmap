@@ -286,8 +286,8 @@ export function renderPcaSvg(pcaData, previewLabel, sampleGroups = new Map()) {
     const grp = sampleGroups.get(s.sample) || '';
     const col = (grp && colorMap.get(grp)) || 'var(--accent, #0b5cad)';
     const tip = grp ? `${s.sample} (${grp}): PC1=${s.pc1.toFixed(2)}, PC2=${s.pc2.toFixed(2)}` : `${s.sample}: PC1=${s.pc1.toFixed(2)}, PC2=${s.pc2.toFixed(2)}`;
-    points += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${col}" stroke="#ffffff" stroke-width="1.5"><title>${tip}</title></circle>`;
-    points += `<text x="${(cx + 8).toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-size="11" fill="currentColor">${s.sample}</text>`;
+    points += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${col}" stroke="#ffffff" stroke-width="1.5"><title>${escSvg(tip)}</title></circle>`;
+    points += `<text x="${(cx + 8).toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-size="11" fill="currentColor">${escSvg(s.sample)}</text>`;
   }
 
   // Zero axes if within range
@@ -310,7 +310,7 @@ export function renderPcaSvg(pcaData, previewLabel, sampleGroups = new Map()) {
     for (const g of uniqueGroups) {
       const col = colorMap.get(g);
       legend += `<circle cx="${lx + 6}" cy="${ly + 10}" r="5" fill="${col}" stroke="#ffffff" stroke-width="1" />`;
-      legend += `<text x="${lx + 16}" y="${ly + 14}" font-size="11" fill="currentColor">${g}</text>`;
+      legend += `<text x="${lx + 16}" y="${ly + 14}" font-size="11" fill="currentColor">${escSvg(g)}</text>`;
       ly += 22;
     }
     legend += `</g>`;
@@ -679,11 +679,11 @@ export function createResultsStep({ $, app, shell }) {
     for (const s of done) {
       const note = s.allPairs ? `all pairs (${fmt(s.nPairs)})` : preview;
       html += `<tr>` +
-        `<td>${s.name}</td>` +
+        `<td>${escSvg(s.name)}</td>` +
         `<td>${fmt(s.processed)}</td>` +
         `<td>${fmt(s.pseudoaligned)}</td>` +
         `<td>${(s.fraction * 100).toFixed(1)}%</td>` +
-        `<td>${note}</td>` +
+        `<td>${escSvg(note)}</td>` +
         `</tr>`;
     }
     html += '</tbody>';
@@ -1221,8 +1221,16 @@ export function createResultsStep({ $, app, shell }) {
       tx2gene: app.state.tx2gene,
       samples: doneSamples.map((s) => ({ name: s.name, counts: s.geneCounts })),
     });
-    const assembled = JSON.parse(assemble_matrix(matrixPayload));
-    const matrixTsv = assembled.tsv;
+    let matrixTsv = '';
+    try {
+      const assembled = JSON.parse(assemble_matrix(matrixPayload));
+      matrixTsv = assembled.tsv;
+    } catch (e) {
+      console.error('Failed to assemble matrix:', e);
+      const table = document.getElementById('count-table');
+      if (table) table.innerHTML = `<p class="qc-message">Error assembling count matrix: ${escSvg(e?.message || String(e))}</p>`;
+      return;
+    }
     const sampleNames = doneSamples.map((s) => s.name);
 
     // Parse rows for count table (new results start on page 1)
@@ -1316,6 +1324,15 @@ export function createResultsStep({ $, app, shell }) {
       if (!currentGenomeKey || stored.genomeKey !== currentGenomeKey) return;
       const currentN = getPreviewN();
       if (currentN && stored.previewN && stored.previewN !== currentN) return;
+
+      // Validate stored samples structure and safe names before restoring
+      if (!Array.isArray(stored.samples)) return;
+      const validSampleName = /^[A-Za-z][A-Za-z0-9_.-]*$/;
+      for (const s of stored.samples) {
+        if (!s || typeof s.name !== 'string' || !validSampleName.test(s.name)) {
+          return;
+        }
+      }
 
       // Restore
       app.state.samples = stored.samples;

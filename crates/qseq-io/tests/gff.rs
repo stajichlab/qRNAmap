@@ -486,3 +486,22 @@ chr1\tsrc\texon\t4000\t4900\t.\t+\t.\tParent=t5\n";
         ]
     );
 }
+
+#[test]
+fn continuation_lines_do_not_create_phantom_genes() {
+    let s = "chr1\ts\tgene\t1\t300\t.\t+\t.\tID=g1;Name=gene1\n\
+chr1\ts\tgene\t1\t300\t.\t+\t.\tgene_biotype=protein_coding\n\
+chr1\ts\tmRNA\t1\t300\t.\t+\t.\tID=t1;Parent=g1\n\
+chr1\ts\texon\t1\t100\t.\t+\t.\tParent=t1\n\
+chr1\ts\tCDS\t10\t90\t.\t+\t0\tParent=t1;product=first_part\n\
+chr1\ts\tCDS\t10\t90\t.\t+\t0\tproduct=second_part;protein_id=P123\n";
+    let m = parse(s).unwrap();
+    // Must be exactly 1 gene, not 2! (Continuation line has no ID and must not become gene@line2)
+    assert_eq!(m.genes.len(), 1);
+    assert_eq!(m.genes[0].label, "gene1");
+    assert_eq!(m.genes[0].biotype, Some("protein_coding".to_string()));
+    assert_eq!(m.genes[0].transcripts.len(), 1);
+    assert_eq!(m.genes[0].transcripts[0].exons, vec![(1, 100)]);
+    assert_eq!(m.genes[0].transcripts[0].cds, vec![(10, 90)]);
+    assert_eq!(m.genes[0].transcripts[0].proteins, vec!["P123"]);
+}

@@ -34,7 +34,8 @@ pub use matrix::{
 pub use qc::{log_cpm, pca, sample_correlation, Pca, QcError};
 pub use saf::saf;
 pub use sheet::{
-    reserved_output_name, ColType, Sample, SampleSheet, SheetError, RESERVED_OUTPUT_NAMES,
+    is_sample_name, reserved_output_name, ColType, Sample, SampleSheet, SheetError,
+    RESERVED_OUTPUT_NAMES,
 };
 pub use splice::splice_sites;
 pub use strand::{assigned_fraction, StrandReport, STRAND_THRESHOLD};

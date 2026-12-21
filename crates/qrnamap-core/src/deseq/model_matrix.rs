@@ -117,7 +117,7 @@ pub fn model_matrix(design: &Design, vars: &[Variable], reference: Option<(&str,
     }
 
     // Terms as sets of variable indices (into `order`), each sorted.
-    let terms = expand_terms(design, &order);
+    let terms = expand_terms(design, &order)?;
     for t in &terms {
         if t.len() > 1 {
             for k in 0..t.len() {
@@ -163,6 +163,11 @@ pub fn model_matrix(design: &Design, vars: &[Variable], reference: Option<(&str,
             parts = next;
         }
         for (n, v) in parts {
+            if columns.len() >= 1024 {
+                return Err(DeseqError::Input(
+                    "the design expands to more than 1024 model matrix columns, which is not supported".to_string(),
+                ));
+            }
             columns.push(n);
             cols.push(v);
         }
@@ -199,7 +204,7 @@ pub fn model_matrix(design: &Design, vars: &[Variable], reference: Option<(&str,
 }
 
 /// Expand the formula into terms (sets of indices into `order`), dropping repeats, ordered by degree then appearance.
-fn expand_terms(design: &Design, order: &[&str]) -> Vec<Vec<usize>> {
+fn expand_terms(design: &Design, order: &[&str]) -> Result<Vec<Vec<usize>>, DeseqError> {
     let idx = |name: &str| order.iter().position(|o| *o == name).unwrap();
     let names = design.terms();
     let ops = design.ops();
@@ -214,10 +219,21 @@ fn expand_terms(design: &Design, order: &[&str]) -> Vec<Vec<usize>> {
         }
     }
     let mut terms: Vec<Vec<usize>> = Vec::new();
-    for chunks in groups {
-        for mask in 1u32..(1u32 << chunks.len()) {
-            let mut t: Vec<usize> =
-                chunks.iter().enumerate().filter(|(i, _)| mask & (1 << i) != 0).flat_map(|(_, c)| c.iter().copied()).collect();
+    for chunks in &groups {
+        let k = chunks.len();
+        if k >= 32 || (1u64 << k) > 4096 {
+            return Err(DeseqError::Input(format!(
+                "the design joins {k} factors with '*', which expands to too many model matrix columns; \
+                 split the design or use '+' for additive terms"
+            )));
+        }
+        for mask in 1u64..(1u64 << k) {
+            let mut t: Vec<usize> = chunks
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1u64 << i) != 0)
+                .flat_map(|(_, c)| c.iter().copied())
+                .collect();
             t.sort_unstable();
             t.dedup();
             if !terms.contains(&t) {
@@ -226,7 +242,7 @@ fn expand_terms(design: &Design, order: &[&str]) -> Vec<Vec<usize>> {
         }
     }
     terms.sort_by_key(|t| t.len()); // stable
-    terms
+    Ok(terms)
 }
 
 /// R's `make.names` (without `unique`), for ASCII names: characters other than letters, digits, `.` and `_` become
@@ -251,4 +267,39 @@ pub fn make_names(s: &str) -> String {
         out.push('.');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sheet::ColType;
+
+    #[test]
+    fn expand_terms_overflow_guard() {
+        let vars: Vec<String> = (0..32).map(|i| format!("v{i}")).collect();
+        let cols: Vec<(String, ColType)> = vars.iter().map(|v| (v.clone(), ColType::Numeric)).collect();
+        let formula = format!("~ {}", vars.join(" * "));
+        let design = Design::parse(&formula, &cols).unwrap();
+        let order: Vec<&str> = vars.iter().map(|s| s.as_str()).collect();
+        let res = expand_terms(&design, &order);
+        assert!(res.is_err());
+        let err = res.unwrap_err().to_string();
+        assert!(err.contains("expands to too many model matrix columns"), "{err}");
+    }
+
+    #[test]
+    fn expand_terms_normal() {
+        let cols = vec![
+            ("a".to_string(), ColType::Factor),
+            ("b".to_string(), ColType::Factor),
+        ];
+        let design = Design::parse("~ a * b", &cols).unwrap();
+        let order = ["a", "b"];
+        let terms = expand_terms(&design, &order).unwrap();
+        // a, b, a:b
+        assert_eq!(terms.len(), 3);
+        assert_eq!(terms[0], vec![0]);
+        assert_eq!(terms[1], vec![1]);
+        assert_eq!(terms[2], vec![0, 1]);
+    }
 }

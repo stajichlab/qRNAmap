@@ -7,7 +7,7 @@ name: Page genome memory
 on:
   workflow_dispatch:
   push:
-    branches: [page-v1]
+    branches: [main]
     paths:
       - 'validation/browser-page/memory-run.trigger'
       - '.github/workflows/page-genome-memory.yml'

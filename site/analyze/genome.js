@@ -25,7 +25,63 @@ const STORE_KEY = 'last-genome';
 // kallisto.wasm. Served from the lab S3 bucket, not a GitHub release: a release download URL answers with a redirect that
 // has no CORS header, so a page cannot fetch it. The bucket has a CORS rule.
 // `?index_base=URL` replaces it (measurements, other mirrors).
-const RELEASE_INDEX_URL = new URLSearchParams(location.search).get('index_base') || 'https://s3-west.nrp-nautilus.io/stajichlab/qRNAmap/indexes-v2';
+function getIndexBaseUrl() {
+  const asked = new URLSearchParams(location.search).get('index_base');
+  if (!asked) return 'https://s3-west.nrp-nautilus.io/stajichlab/qRNAmap/indexes-v2';
+  try {
+    return checkUrl(asked, 'index_base').toString().replace(/\/+$/, '');
+  } catch (e) {
+    console.warn(`Invalid ?index_base=: ${e.message}; reverting to default.`);
+    return 'https://s3-west.nrp-nautilus.io/stajichlab/qRNAmap/indexes-v2';
+  }
+}
+const RELEASE_INDEX_URL = getIndexBaseUrl();
+
+async function computeSha256(bytes) {
+  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function parseSha256Map(text) {
+  const map = new Map();
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const match = trimmed.match(/^([a-fA-F0-9]{64})\s+[*]?(\S+)$/);
+    if (match) {
+      const filename = match[2].split('/').pop();
+      map.set(filename, match[1].toLowerCase());
+    }
+  }
+  return map;
+}
+
+let cachedChecksumMap = null;
+async function loadChecksumMap(accession, signal) {
+  if (cachedChecksumMap) return cachedChecksumMap;
+
+  // Try checksums.sha256 first
+  try {
+    const res = await fetch(`${RELEASE_INDEX_URL}/checksums.sha256`, { signal });
+    if (res.ok) {
+      const text = await res.text();
+      cachedChecksumMap = parseSha256Map(text);
+      return cachedChecksumMap;
+    }
+  } catch (_) {}
+
+  // Fallback to per-accession <accession>.sha256
+  try {
+    const res = await fetch(`${RELEASE_INDEX_URL}/${accession}.sha256`, { signal });
+    if (res.ok) {
+      const text = await res.text();
+      return parseSha256Map(text);
+    }
+  } catch (_) {}
+
+  throw new Error(`Failed to download checksums for ${accession} from ${RELEASE_INDEX_URL}`);
+}
 
 let prebuiltAccessions = new Set();
 try {
@@ -337,11 +393,25 @@ export async function createGenomeStep({ $, shell }) {
         setPhase('download');
         try {
           status(`Downloading pre-built index for ${label}...`);
+          const checksumMap = await loadChecksumMap(accession, signal);
+
           const fetchAsset = async (suffix) => {
-            const url = `${RELEASE_INDEX_URL}/${accession}.${suffix}`;
+            const filename = `${accession}.${suffix}`;
+            const url = `${RELEASE_INDEX_URL}/${filename}`;
             const res = await fetch(url, { signal });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return new Uint8Array(await res.arrayBuffer());
+            const bytes = new Uint8Array(await res.arrayBuffer());
+
+            const expectedSha = checksumMap.get(filename);
+            if (!expectedSha) {
+              throw new Error(`Missing expected SHA-256 checksum for ${filename}`);
+            }
+            const actualSha = await computeSha256(bytes);
+            if (actualSha !== expectedSha) {
+              throw new Error(`SHA-256 checksum mismatch for ${filename}: expected ${expectedSha}, got ${actualSha}`);
+            }
+
+            return bytes;
           };
 
           const [idxGz, tx2geneGz, geneInfoGz, genesGz] = await Promise.all([
@@ -366,8 +436,8 @@ export async function createGenomeStep({ $, shell }) {
             genesGz,
           };
         } catch (e) {
-          // If GitHub release asset download fails or is rate-limited, fall back transparently to in-browser build
-          console.warn('Pre-built index download unavailable, falling back to in-browser indexing:', e);
+          // If prebuilt download or integrity check fails, fall back transparently to in-browser build
+          console.warn('Pre-built index download unavailable or integrity check failed, falling back to in-browser indexing:', e);
           isPrebuilt = false;
         }
       }

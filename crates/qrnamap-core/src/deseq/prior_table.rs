@@ -26,11 +26,21 @@ fn table() -> Vec<Row> {
         .filter(|l| !l.is_empty())
         .map(|l| {
             let f: Vec<&str> = l.split('\t').collect();
+            assert!(
+                f.len() >= 44,
+                "prior_hist.tsv row has fewer than 44 columns: found {}",
+                f.len()
+            );
             let mut counts = [0.0; 40];
             for (k, c) in counts.iter_mut().enumerate() {
                 *c = f[4 + k].parse().expect("prior_hist.tsv: count");
             }
-            Row { df: f[0].parse().expect("df"), x: f[2].parse().expect("x"), n: f[3].parse().expect("n"), counts }
+            Row {
+                df: f[0].parse().expect("prior_hist.tsv: df"),
+                x: f[2].parse().expect("prior_hist.tsv: x"),
+                n: f[3].parse().expect("prior_hist.tsv: n"),
+                counts,
+            }
         })
         .collect()
 }

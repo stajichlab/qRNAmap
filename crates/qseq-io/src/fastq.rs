@@ -64,8 +64,24 @@ impl<R: BufRead> Iterator for FastqReader<R> {
                 .unwrap_or("")
                 .to_string();
             let seq = self.next_line("sequence")?;
-            self.next_line("+ line")?;
-            self.next_line("quality")?;
+            let plus = self.next_line("+ line")?;
+            if !plus.starts_with('+') {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("FASTQ separator line does not start with '+': {plus:?}"),
+                ));
+            }
+            let qual = self.next_line("quality")?;
+            if seq.trim().len() != qual.trim().len() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "FASTQ sequence length ({}) does not match quality length ({})",
+                        seq.trim().len(),
+                        qual.trim().len()
+                    ),
+                ));
+            }
             Ok((
                 name,
                 seq.trim().bytes().map(|b| b.to_ascii_uppercase()).collect(),
