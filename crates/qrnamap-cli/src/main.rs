@@ -184,6 +184,9 @@ enum Cmd {
         /// Keep a zstd copy of each SAM (align mode).
         #[arg(long)]
         keep_sam: bool,
+        /// Force re-preparation of index and transcripts even if the output directory is already prepared.
+        #[arg(long)]
+        force: bool,
         /// Run only a part: prepare (reference files, index, removal of old outputs) or final
         /// (matrix and DESeq2). The SLURM scripts use these.
         #[arg(long, value_enum, default_value = "all")]
@@ -860,6 +863,7 @@ fn run(cli: Cli) -> Result<(), String> {
             shrink,
             reads_per_sample,
             keep_sam,
+            force,
             step,
             slurm,
             samples_per_task,
@@ -933,6 +937,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 keep_sam,
                 step,
                 mito_contigs: mito_contig,
+                force,
             };
             if slurm {
                 let qrnamap_bin = match qrnamap_bin {

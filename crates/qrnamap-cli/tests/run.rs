@@ -2042,3 +2042,85 @@ fn reserved_sample_name_fails_before_any_file_is_written() {
     );
     assert!(!out.exists(), "plain quant: nothing is written");
 }
+
+#[test]
+fn run_step_all_reuses_prepared_index_unless_force() {
+    let p = prepared_quant_dir(Quantifier::Kallisto);
+    let index_file = p.out.join("transcripts.kidx");
+    fs::write(&index_file, b"prepared_index_marker_sentinel").unwrap();
+    let marker_before = fs::read_to_string(p.out.join(PREPARED_MARKER)).unwrap();
+
+    // Create existing sample count and matrix files
+    let sample_count = p.out.join("c1.genecounts.tsv.zst");
+    fs::write(&sample_count, b"sample_c1_counts").unwrap();
+    let matrix_file = p.out.join("counts.tsv.zst");
+    fs::write(&matrix_file, b"matrix_counts").unwrap();
+
+    let a = [
+        "run",
+        "--samples",
+        s(&p.sheet),
+        "--reference",
+        s(&p.reference),
+        "--gff",
+        s(&p.gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&p.out),
+        "--tmpdir",
+        s(&p.d),
+    ];
+    let empty = no_tools(&p.d);
+    let err = fail(&qrnamap(&a, Some(&empty)));
+    // Quant failed because kallisto binary is missing during quant_sample, NOT at preparation!
+    assert!(err.contains("kallisto"), "{err}");
+    assert_eq!(
+        fs::read(&index_file).unwrap(),
+        b"prepared_index_marker_sentinel",
+        "index must be preserved when reusing prepared dir"
+    );
+    assert_eq!(
+        fs::read_to_string(p.out.join(PREPARED_MARKER)).unwrap(),
+        marker_before,
+        "marker must be preserved when reusing prepared dir"
+    );
+    // matrix file must still exist because prepare() did not wipe run outputs
+    assert!(
+        matrix_file.exists(),
+        "matrix must be preserved when reusing prepared dir"
+    );
+
+    // Now run with --force: it forces re-preparation, calling prepare() which wipes
+    // marker, matrix, and sample outputs before attempting to rebuild.
+    let a_force = [
+        "run",
+        "--samples",
+        s(&p.sheet),
+        "--reference",
+        s(&p.reference),
+        "--gff",
+        s(&p.gff),
+        "--mode",
+        "quant",
+        "--out",
+        s(&p.out),
+        "--tmpdir",
+        s(&p.d),
+        "--force",
+    ];
+    let err_force = fail(&qrnamap(&a_force, Some(&empty)));
+    assert!(err_force.contains("kallisto"), "{err_force}");
+    assert!(
+        !p.out.join(PREPARED_MARKER).exists(),
+        "force must remove the old marker before re-preparing"
+    );
+    assert!(
+        !matrix_file.exists(),
+        "force must remove old matrix before re-preparing"
+    );
+    assert!(
+        !sample_count.exists(),
+        "force must remove old sample counts before re-preparing"
+    );
+}

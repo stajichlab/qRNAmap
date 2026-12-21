@@ -23,9 +23,16 @@ struct DistAssets;
 
 /// The file `path` of the site next to the working directory, read from disk. This is the site
 /// that `scripts/build-site.sh` wrote, so a site built after the crate was compiled is served
-/// without a rebuild. `None` when there is no such file.
+/// without a rebuild. `None` when there is no such file or if the path escapes `dist-site`.
 fn local_file(path: &str) -> Option<Vec<u8>> {
-    std::fs::read(Path::new("dist-site").join(path)).ok()
+    let base = Path::new("dist-site");
+    let base_canonical = base.canonicalize().ok()?;
+    let joined = base.join(path);
+    let joined_canonical = joined.canonicalize().ok()?;
+    if !joined_canonical.starts_with(&base_canonical) {
+        return None;
+    }
+    std::fs::read(joined_canonical).ok()
 }
 
 /// True when the web assets can be served: embedded in the binary, or in `dist-site/` next to the
@@ -34,19 +41,36 @@ fn assets_present() -> bool {
     DistAssets::iter().next().is_some() || local_file("analyze/index.html").is_some()
 }
 
-/// The file of the site that a request path asks for.
+/// The file of the site that a request path asks for, or `None` if the path contains traversal
+/// attempts or invalid characters.
 ///
 /// The landing page is served at `/` and the tool at `/analyze/`. The pages name their assets
 /// relatively (`style.css` on the landing page, `../style.css` on the tool page), so each page
 /// must be served at the path it was written for, or its assets are not found.
-fn target_path(url: &str) -> String {
-    let trimmed = url.trim_start_matches('/');
+fn target_path(url: &str) -> Option<String> {
+    if url.to_ascii_lowercase().contains("%2e%2e") {
+        return None;
+    }
+    let decoded = percent_encoding::percent_decode_str(url).decode_utf8().ok()?;
+    if decoded.contains('\\') || decoded.contains('\0') || decoded.contains("..") {
+        return None;
+    }
+    let trimmed = decoded.trim_start_matches('/');
+    let path = Path::new(trimmed);
+    for comp in path.components() {
+        match comp {
+            std::path::Component::ParentDir
+            | std::path::Component::Prefix(_)
+            | std::path::Component::RootDir => return None,
+            _ => {}
+        }
+    }
     if trimmed.is_empty() {
-        "index.html".to_string()
+        Some("index.html".to_string())
     } else if trimmed.ends_with('/') {
-        format!("{trimmed}index.html")
+        Some(format!("{trimmed}index.html"))
     } else {
-        trimmed.to_string()
+        Some(trimmed.to_string())
     }
 }
 
@@ -80,7 +104,15 @@ pub fn run_ui(port: u16, host: &str, open_browser: bool) -> Result<(), Box<dyn s
 
     for request in server.incoming_requests() {
         let raw_url = request.url().split('?').next().unwrap_or("/");
-        let target_path = target_path(raw_url);
+        let target_path = match target_path(raw_url) {
+            Some(p) => p,
+            None => {
+                let response = Response::from_string("400 Bad Request: invalid path")
+                    .with_status_code(StatusCode(400));
+                let _ = request.respond(response);
+                continue;
+            }
+        };
 
         // The embedded assets come first: they are what the binary ships. The site next to the
         // working directory is the fallback for a binary built without a site.
@@ -149,20 +181,33 @@ mod tests {
 
     #[test]
     fn the_root_serves_the_landing_page() {
-        assert_eq!(target_path("/"), "index.html");
-        assert_eq!(target_path(""), "index.html");
+        assert_eq!(target_path("/").as_deref(), Some("index.html"));
+        assert_eq!(target_path("").as_deref(), Some("index.html"));
     }
 
     #[test]
     fn a_directory_serves_its_index() {
-        assert_eq!(target_path("/analyze/"), "analyze/index.html");
-        assert_eq!(target_path("/vendor/kallisto/runtime/"), "vendor/kallisto/runtime/index.html");
+        assert_eq!(target_path("/analyze/").as_deref(), Some("analyze/index.html"));
+        assert_eq!(target_path("/vendor/kallisto/runtime/").as_deref(), Some("vendor/kallisto/runtime/index.html"));
     }
 
     #[test]
     fn a_file_is_served_as_it_is() {
-        assert_eq!(target_path("/style.css"), "style.css");
-        assert_eq!(target_path("/analyze/worker.js"), "analyze/worker.js");
-        assert_eq!(target_path("/vendor/kallisto/runtime/index.mjs"), "vendor/kallisto/runtime/index.mjs");
+        assert_eq!(target_path("/style.css").as_deref(), Some("style.css"));
+        assert_eq!(target_path("/analyze/worker.js").as_deref(), Some("analyze/worker.js"));
+        assert_eq!(target_path("/vendor/kallisto/runtime/index.mjs").as_deref(), Some("vendor/kallisto/runtime/index.mjs"));
+    }
+
+    #[test]
+    fn path_traversal_is_rejected() {
+        assert_eq!(target_path("/../etc/passwd"), None);
+        assert_eq!(target_path("/..%2fetc/passwd"), None);
+        assert_eq!(target_path("/%2e%2e/etc/passwd"), None);
+        assert_eq!(target_path("/%2E%2E/etc/passwd"), None);
+        assert_eq!(target_path("/analyze/../../etc/passwd"), None);
+        assert_eq!(target_path("/analyze/..\\etc\\passwd"), None);
+        assert_eq!(target_path("/.."), None);
+        assert_eq!(target_path("../"), None);
+        assert_eq!(target_path(".."), None);
     }
 }

@@ -3019,6 +3019,7 @@ dependencies = [
  "genome-catalog",
  "genome-fetch",
  "open",
+ "percent-encoding",
  "qrnamap-core",
  "qseq-io",
  "rust-embed",

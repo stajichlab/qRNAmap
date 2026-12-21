@@ -67,6 +67,7 @@ pub struct RunArgs {
     pub step: Step,
     /// Extra contig names flagged mitochondrial in `genes.tsv.zst` (`--mito-contig`).
     pub mito_contigs: Vec<String>,
+    pub force: bool,
 }
 
 /// SLURM options of `run --slurm`.
@@ -699,6 +700,28 @@ enum Prepared {
     Align(AlignContext),
 }
 
+fn try_reuse_prepared(
+    args: &RunArgs,
+    out: &Path,
+    scratch: &Scratch,
+) -> Option<Prepared> {
+    let mut cfg = args.config.clone();
+    cfg.mode = args.mode;
+    match args.mode {
+        Mode::Quant => {
+            let (fa, t2g) = (out.join("transcripts.fa.zst"), out.join("tx2gene.tsv.zst"));
+            prepared_quant(out, &args.reference, &args.gff, &fa, &t2g, scratch.clone(), cfg)
+                .map(Prepared::Quant)
+                .ok()
+        }
+        Mode::Align => {
+            prepared_align(out, &args.reference, &args.gff, scratch.clone(), cfg, args.keep_sam)
+                .map(Prepared::Align)
+                .ok()
+        }
+    }
+}
+
 fn prepare(
     args: &RunArgs,
     out: &Path,
@@ -810,7 +833,22 @@ pub fn run_local(
         }
         Step::Prepare => prepare(args, &out, &scratch, warn).map(|_| RunOutput::default()),
         Step::All => {
-            let (sheet, ctx) = prepare(args, &out, &scratch, warn)?;
+            let (sheet, ctx) = if !args.force {
+                if let Some(ctx) = try_reuse_prepared(args, &out, &scratch) {
+                    let sheet = check_inputs(args)?;
+                    crate::pipeline::check_fastq_files(&sheet.samples)?;
+                    for w in check_reads_per_sample(&sheet, args.config.reads_per_sample)
+                        .map_err(RunError::Input)?
+                    {
+                        warn(&w.to_string());
+                    }
+                    (sheet, ctx)
+                } else {
+                    prepare(args, &out, &scratch, warn)?
+                }
+            } else {
+                prepare(args, &out, &scratch, warn)?
+            };
             for s in &sheet.samples {
                 let r = match &ctx {
                     Prepared::Quant(c) => quant_sample(s, c)?,
@@ -934,6 +972,9 @@ pub fn slurm_plan(args: &RunArgs, opts: &SlurmOptions, n_samples: usize) -> Resu
     }
     if args.keep_sam {
         run_args.push("--keep-sam".into());
+    }
+    if args.force {
+        run_args.push("--force".into());
     }
     // The prepare job writes genes.tsv.zst; the array tasks do not need the flag.
     for c in &args.mito_contigs {

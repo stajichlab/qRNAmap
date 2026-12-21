@@ -116,7 +116,7 @@ impl fmt::Display for SheetError {
 
 impl std::error::Error for SheetError {}
 
-fn is_sample_name(s: &str) -> bool {
+pub fn is_sample_name(s: &str) -> bool {
     let mut it = s.chars();
     matches!(it.next(), Some(c) if c.is_ascii_alphabetic())
         && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))

@@ -220,13 +220,25 @@ pub fn fit_nbinom_glms(counts: &Mat, x: &Mat, sf: &[f64], alpha: &[f64]) -> Vec<
 
 /// DESeq2's `fitNbinomGLMsOptim` for one row: maximize the NB log likelihood plus a normal prior (sd √(1/λ), λ = 1e-6
 /// on the log2 scale) over the log2 coefficients within ±30, from the IRLS estimate if it is usable, else from the
-/// initial least-squares β (taken as log2, as DESeq2 does).
-fn optim_row(mut row: GlmRow, y: &[f64], x: &Mat, nf: &[f64], alpha: f64, beta0: &[f64], stable: bool) -> GlmRow {
+/// initial least-squares β converted to log2 scale (as DESeq2 does: log2(exp(1)) * beta_mat[row,]).
+fn optim_row(
+    mut row: GlmRow,
+    y: &[f64],
+    x: &Mat,
+    nf: &[f64],
+    alpha: f64,
+    beta0: &[f64],
+    stable: bool,
+) -> GlmRow {
     let (m, p) = (x.rows, x.cols);
     let ln2 = std::f64::consts::LN_2;
+    let log2e = std::f64::consts::LOG2_E;
     let large = 30.0;
-    let start: Vec<f64> =
-        if stable && row.beta_log2.iter().all(|b| b.abs() < large) { row.beta_log2.clone() } else { beta0.to_vec() };
+    let start: Vec<f64> = if stable && row.beta_log2.iter().all(|b| b.abs() < large) {
+        row.beta_log2.clone()
+    } else {
+        beta0.iter().map(|b| b * log2e).collect()
+    };
     let objective = |b: &[f64]| optim_objective(y, x, nf, alpha, b);
     let size = 1.0 / alpha;
     let (par, conv) = minimize_box(objective, &start, -large, large);
@@ -236,7 +248,7 @@ fn optim_row(mut row: GlmRow, y: &[f64], x: &Mat, nf: &[f64], alpha: f64, beta0:
     let mu: Vec<f64> = (0..m).map(|j| nf[j] * (eta(x, &par, j) * ln2).exp()).collect();
     let lambda_nat = vec![LAMBDA_LOG2 / ln2.powi(2); p];
     let (var, _) = sandwich(x, &mu, alpha, &lambda_nat, MINMU, None);
-    row.se_log2 = var.iter().map(|v| std::f64::consts::LOG2_E * v.max(0.0).sqrt()).collect();
+    row.se_log2 = var.iter().map(|v| log2e * v.max(0.0).sqrt()).collect();
     row.log_like = mu.iter().zip(y).map(|(&u, &yj)| dnbinom_mu_log(yj, size, u.max(MINMU))).sum();
     row.beta_log2 = par;
     row.mu = mu;

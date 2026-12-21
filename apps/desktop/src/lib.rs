@@ -11,7 +11,7 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 pub mod download;
 
 use qrnamap_core::{
-    gene_counts_from_abundance, kallisto_quant, parse_tx2gene, zero_warning,
+    gene_counts_from_abundance, is_sample_name, kallisto_quant, parse_tx2gene, zero_warning,
     Quantifier, RunConfig, Sample, Strandedness,
 };
 
@@ -745,6 +745,13 @@ pub mod commands {
     // `async`: a full-depth run takes minutes; a plain (sync) command would run on the main thread and freeze the window.
     #[tauri::command(async)]
     pub fn run_native_quant(req: NativeQuantRequest) -> Result<NativeQuantResponse, String> {
+        if !is_sample_name(&req.name) {
+            return Err(format!(
+                "invalid sample name '{}': names must start with a letter and contain only letters, numbers, '.', '_' or '-'",
+                req.name
+            ));
+        }
+
         let kallisto = find_kallisto()
             .ok_or_else(|| "kallisto binary not found on this system. Install kallisto (e.g. brew install kallisto).".to_string())?;
 
@@ -787,12 +794,29 @@ pub mod commands {
             ));
         }
 
-        let out_dir = match req.out_dir {
-            Some(ref d) => resolve_path_str(d, None).join(&req.name),
-            None => std::env::temp_dir()
-                .join("qrnamap_quant")
-                .join(&req.name),
+        let base_dir = match req.out_dir {
+            Some(ref d) => {
+                let resolved = resolve_path_str(d, None);
+                fs::create_dir_all(&resolved)
+                    .map_err(|e| format!("cannot create out dir {}: {e}", resolved.display()))?;
+                resolved
+                    .canonicalize()
+                    .map_err(|e| format!("cannot canonicalize out dir {}: {e}", resolved.display()))?
+            }
+            None => {
+                let temp_base = std::env::temp_dir().join("qrnamap_quant");
+                fs::create_dir_all(&temp_base)
+                    .map_err(|e| format!("cannot create temp quant dir {}: {e}", temp_base.display()))?;
+                temp_base
+                    .canonicalize()
+                    .map_err(|e| format!("cannot canonicalize temp quant dir: {e}"))?
+            }
         };
+
+        let out_dir = base_dir.join(&req.name);
+        if out_dir.parent() != Some(&base_dir) {
+            return Err("sample out dir escapes base dir".to_string());
+        }
         fs::create_dir_all(&out_dir).map_err(|e| format!("cannot create out dir {}: {e}", out_dir.display()))?;
 
         let strandedness = match req.strandedness.as_deref().unwrap_or("unstranded") {
@@ -1272,7 +1296,7 @@ mod tests {
         let dir = std::env::var_os("QRNAMAP_DHINGRA_DIR")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("projects/Dhingra")))?;
-        if dir.is_dir() {
+        if dir.is_dir() && dir.join("input/LCS9590_Af293_Azole_2_Clean_Data1.fq.gz").is_file() {
             Some(dir)
         } else {
             eprintln!("SKIP: no Dhingra data at {} (set QRNAMAP_DHINGRA_DIR)", dir.display());
@@ -1494,6 +1518,28 @@ mod tests {
         assert_eq!(quant_res.whole_file, true);
         assert!(quant_res.gene_counts.contains_key("gene1"));
         assert_eq!(*quant_res.gene_counts.get("gene1").unwrap(), 1);
+    }
+
+    #[test]
+    fn test_run_native_quant_rejects_path_traversal() {
+        let bad_names = ["../evil", "/etc/passwd", "sample with spaces", ".hidden", "123numeric_start", "foo/bar"];
+        for bad in bad_names {
+            let res = commands::run_native_quant(NativeQuantRequest {
+                name: bad.to_string(),
+                fastq1: vec![],
+                fastq2: vec![],
+                index_path: "index.idx".into(),
+                tx2gene: "tx2gene".into(),
+                strandedness: None,
+                fragment_mean: None,
+                fragment_sd: None,
+                threads: None,
+                out_dir: None,
+            });
+            assert!(res.is_err(), "expected error for bad sample name {bad}");
+            let err = res.unwrap_err();
+            assert!(err.contains("invalid sample name"), "{bad} -> {err}");
+        }
     }
 
     #[test]
