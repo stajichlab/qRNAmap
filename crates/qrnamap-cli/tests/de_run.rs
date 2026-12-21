@@ -478,6 +478,8 @@ fn de_runs_with_sheet_without_fastq_columns() {
             "--out",
         ])
         .arg(&out_p)
+        .arg("--tmpdir")
+        .arg(dir.path().join("tmp"))
         .output()
         .unwrap();
 
