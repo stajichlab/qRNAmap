@@ -446,13 +446,10 @@ fn versions_file_has_deseq2_and_r_versions() {
 
 #[test]
 fn de_runs_with_sheet_without_fastq_columns() {
-    if !r_ready() {
-        return;
-    }
     let dir = tempfile::tempdir().unwrap();
     let counts_p = dir.path().join("counts.tsv");
     let sheet_p = dir.path().join("coldata.tsv");
-    let out_p = dir.path().join("out");
+    let out_p = dir.path().join("out").join("de");
 
     let m = synth(&NAMES);
     std::fs::write(&counts_p, m.to_tsv()).unwrap();
@@ -464,8 +461,8 @@ fn de_runs_with_sheet_without_fastq_columns() {
     }
     std::fs::write(&sheet_p, sheet_text).unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_qrnamap"))
-        .arg("de")
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qrnamap"));
+    cmd.arg("de")
         .arg("--counts")
         .arg(&counts_p)
         .arg("--samples")
@@ -479,16 +476,18 @@ fn de_runs_with_sheet_without_fastq_columns() {
         ])
         .arg(&out_p)
         .arg("--tmpdir")
-        .arg(dir.path().join("tmp"))
-        .output()
-        .unwrap();
+        .arg(dir.path().join("tmp"));
+    if !r_ready() {
+        cmd.args(["--engine", "rust"]);
+    }
+    let out = cmd.output().unwrap();
 
     assert!(
         out.status.success(),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let (_, rows) = read_csv(&out_p.join("de.results.csv"));
+    let (_, rows) = read_csv(&dir.path().join("out/de.results.csv"));
     assert_eq!(rows.len(), 200);
 }
 
