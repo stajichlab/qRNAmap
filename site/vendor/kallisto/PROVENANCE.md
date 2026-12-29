@@ -45,6 +45,9 @@ Vendored on 2026-11-21.
   (`mountBlobFile`): a MEMFS file node whose size is the blob size and whose `read` takes the bytes from `FileReaderSync`
   through one 4 MiB read-ahead window. This is what Emscripten's WORKERFS does, without rebuilding kallisto.wasm, and it
   needs no SharedArrayBuffer. `runtime/index.mjs` passes such devices to the worker (a File is posted as a handle).
+- `runtime/worker.mjs` imports `execute.mjs` with its own URL query, and `runtime/execute.mjs` gives the query of the module URL to
+  the files the module loads (`locateFile`, for `kallisto.wasm`). The page puts its build stamp there (`?v=...`), so a browser
+  cannot use an old cached file with a new one.
   The changes are in the SHA-256 list below.
 
 ## What is not verified
@@ -82,8 +85,8 @@ bc48df6b597a8d378c0674d4771b9cd02ab2626c1297e45d6b9a91cd74582249  browser.patch
 46c819c4cbf39bb58c6da337ef1cdb0ad3b712cd9349d4b800a292d598bf9469  build-manifest.json
 9836e42fc304d7616ec73d89262498b31cc96e2b35d2d7460b64f358b823b9f1  kallisto.mjs
 01ef635d8438b7e6ac9c74c9d04a89f83f6801959f799f9f657523c90d37adfc  kallisto.wasm
-b3120da4b2dc13027662289536670870b05fbba0ea70bf07e0fc9d1440c73ed0  runtime/execute.mjs
+a5471f7c0049509662187ed624be10b99df19f150e8ee95452d0c54a681faaa2  runtime/execute.mjs
 1888367c5f9a63587242f657c5cad35f17a7e58e128ed433972feae9c9241e4d  runtime/index.mjs
-19ac7d452ace47900eb93b7a65a55ff47d3cd5df33ddee35664b93cf7d9ddc4a  runtime/worker.mjs
+e56fb67ab20a153d2630c15d5d561c6c7eea6237c94411d3ad08d09de6f00276  runtime/worker.mjs
 d3fb3b68d9517d4b982786a3825219d0845a7896772126c4286f1e8d762dc38a  sources.lock.json
 ```

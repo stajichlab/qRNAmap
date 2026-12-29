@@ -132,10 +132,11 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
         <p><label for="strandedness">Strandedness of the libraries</label>
           <select id="strandedness">
             <option value="unstranded" selected>unstranded</option>
-            <option value="forward">forward (read 1 is on the transcript strand)</option>
-            <option value="reverse">reverse (read 1 is on the opposite strand, for example dUTP kits)</option>
+            <option value="forward">forward</option>
+            <option value="reverse">reverse</option>
           </select>
-          <span class="small">One setting for all samples, as <code>--strandedness</code> of the command-line tool. With "unstranded", the reads of a stranded
+          <span class="small">One setting for all samples, as <code>--strandedness</code> of the command-line tool. Forward: read 1 is on the
+            transcript strand. Reverse: read 1 is on the opposite strand (for example dUTP kits). With "unstranded", the reads of a stranded
             library can also count for a gene on the other strand. A wrong strand loses most of the reads.
             <code>qrnamap strand-check</code> finds the setting from your reads.</span></p>
         <fieldset id="native-mode-options" class="choice-cards" hidden>

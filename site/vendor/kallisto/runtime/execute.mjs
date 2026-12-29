@@ -9,8 +9,11 @@ export async function execute({ moduleUrl, waitForExit = false, args, files, dev
   let prepared = false;
   let finishExit;
   const exitEvent = new Promise(resolve => { finishExit = resolve; });
+  // A query on the module URL (the page's build stamp) also goes on the files the module loads (its .wasm file).
+  const { search } = new URL(moduleUrl);
   const module = await factory({
     noInitialRun: true,
+    ...(search ? { locateFile: name => new URL(name + search, moduleUrl).href } : {}),
     print: (...values) => stdout.writeText(values.join(' ') + '\n'),
     printErr: (...values) => stderr.writeText(values.join(' ') + '\n'),
     onExit: status => { exitCode = status; finishExit({ status }); },

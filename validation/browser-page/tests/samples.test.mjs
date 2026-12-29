@@ -39,7 +39,7 @@ for (const line of readFileSync(join(FIX, 'expected_quant.tsv'), 'utf8').trim().
 
 // ------------------------------------------------------------------ static server with the kallisto.mjs switches
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' };
-const hooks = { damage: 0, damageWhat: 'abundance', hold: false, holdSkip: 0, release: null, kallistoRequests: 0 };
+const hooks = { damage: 0, damageWhat: 'abundance', hold: false, holdSkip: 0, release: null, kallistoRequests: 0, vendorUrls: new Set() };
 // A kallisto module that runs the real one, then writes the largest est_counts token of abundance.tsv three times
 // (as Firefox wrote `9` as `999` in the measurements), or (WHAT = runinfo) cuts run_info.json in half, or (WHAT = memory) fails
 // to start the way an allocation failure does.
@@ -73,6 +73,7 @@ export default async function (options) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
+  if (path.startsWith('/vendor/kallisto/')) hooks.vendorUrls.add(req.url);
   const headers = (type) => ({ 'content-type': type, 'cache-control': 'no-store' });
   if (path === '/vendor/kallisto/kallisto.mjs' && !url.searchParams.has('real')) {
     hooks.kallistoRequests++;
@@ -701,6 +702,18 @@ test('all reads (streamed): a damaged record is named, and kallisto does not run
   assert.equal(s.status, 'error');
   assert.equal(s.error, 'Mate 1 of sample A (bad_R1.fastq) is not a FASTQ file: record 101 (line 404) has 50 bases but 3 quality letters.');
   assert.deepEqual(errors, []);
+});
+
+test('every kallisto file is loaded with the build stamp, so a cached old file cannot meet a new one', async (t) => {
+  hooks.vendorUrls.clear();
+  await open(t); // builds an index, so every kallisto file is loaded
+  const urls = [...hooks.vendorUrls];
+  for (const f of ['kallisto.mjs', 'kallisto.wasm', 'runtime/index.mjs', 'runtime/worker.mjs', 'runtime/execute.mjs']) {
+    assert.ok(urls.some((u) => u.startsWith(`/vendor/kallisto/${f}`)), `${f} was loaded: ${urls.join(' ')}`);
+  }
+  const stamps = new Set(urls.map((u) => new URL(u, base).searchParams.get('v')));
+  assert.equal(stamps.size, 1, urls.join(' '));
+  assert.match([...stamps][0] ?? '', /^[0-9a-f]{10}$/, urls.join(' '));
 });
 
 // ------------------------------------------------------------------ strandedness

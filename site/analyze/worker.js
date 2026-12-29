@@ -12,8 +12,8 @@ import { previewLimit, HARD_LIMIT } from './preview-limit.js?v=__BUILD__';
 import { checkAbundance } from './abundance-check.js?v=__BUILD__';
 
 const ready = init({ module_or_path: new URL('../pkg-web/qrnamap_wasm_bg.wasm?v=__BUILD__', import.meta.url) });
-// Stamped like the page files, so a cached old kallisto cannot meet a new page. The runtime worker imports execute.mjs without a stamp
-// (a vendored file, not changed).
+// Stamped like the page files, so a cached old kallisto cannot meet a new page. The runtime passes the stamp on
+// to execute.mjs and kallisto.wasm.
 const KALLISTO = new URL('../vendor/kallisto/kallisto.mjs?v=__BUILD__', import.meta.url);
 const RUNTIME_WORKER = new URL('../vendor/kallisto/runtime/worker.mjs?v=__BUILD__', import.meta.url);
 /** The genome of the page, or null. */

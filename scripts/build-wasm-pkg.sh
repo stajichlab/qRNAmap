@@ -14,7 +14,10 @@ if [ "$lock_version" != "$cli_version" ]; then
     exit 1
 fi
 
+# Taken before the build, so an edit during the build makes the package stale, not wrong.
+source_hash="$(bash scripts/wasm-source-hash.sh)"
 cargo build --release --target wasm32-unknown-unknown -p qrnamap-wasm
 rm -rf "$out_dir"
 wasm-bindgen --target "$target_kind" --out-dir "$out_dir" "$target/wasm32-unknown-unknown/release/qrnamap_wasm.wasm"
+echo "$source_hash" > "$out_dir/source.sha1" # build-site.sh checks it (check-wasm-source.sh)
 ls -l "$out_dir"

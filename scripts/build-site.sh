@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Assemble the static site in dist-site/: the landing page, the tool page, the copied modules, the vendored
 # kallisto and gzip reader, and the web package. Run from the repository root. No BASH_SOURCE is used.
-# Build the web package first: pixi run build-wasm-web (writes pkg-web/).
+# Build the web package first: pixi run build-wasm-web (writes pkg-web/). A pkg-web/ built from other sources is refused.
 # SITE_CNAME (optional): write it to dist-site/CNAME.
 set -euo pipefail
-test -f pkg-web/qrnamap_wasm.js && test -f pkg-web/qrnamap_wasm_bg.wasm || { echo "pkg-web is missing: run pixi run build-wasm-web first" >&2; exit 1; }
+bash scripts/check-wasm-source.sh pkg-web
 test -f site/vendor/kallisto/kallisto.wasm || { echo "site/vendor/kallisto is missing" >&2; exit 1; }
 rm -rf dist-site
 mkdir -p dist-site/analyze dist-site/sheet dist-site/sra dist-site/vendor dist-site/pkg-web dist-site/brand
