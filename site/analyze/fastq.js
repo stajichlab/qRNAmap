@@ -12,11 +12,19 @@ export class ReadError extends Error {}
 
 const NL = 10;
 
+// The FASTQ record errors, the same for the preview (checkFastq) and for all reads (scan with checkRecords).
+const NO_AT = 'does not start with "@"';
+const NO_PLUS = 'has no "+" line';
+const badQuality = (bases, letters) => `has ${bases} bases but ${letters} quality letters`;
+/** `line` counts from 0. */
+const badRecord = (label, line, why) => new ReadError(`${label} is not a FASTQ file: record ${(Math.floor(line / 4) + 1).toLocaleString('en-US')} (line ${(line + 1).toLocaleString('en-US')}) ${why}.`);
+
 /**
  * One pass over the first `maxRecords` records of `file`. `sink(bytes)` gets every kept chunk (plain bytes) in order.
  * Returns `{ total, lines, cut, addNewline }`. Checks the gzip end (when the whole file was read) and blank lines.
+ * `checkRecords`: also check each record as checkFastq does, and stop at the first bad one (or at a blank line).
  */
-async function scan(file, maxRecords, label, signal, onRecords, sink, onChunk) {
+async function scan(file, maxRecords, label, signal, onRecords, sink, checkRecords = false) {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
   const gz = head[0] === 0x1f && head[1] === 0x8b;
   const target = maxRecords * 4;
@@ -27,16 +35,31 @@ async function scan(file, maxRecords, label, signal, onRecords, sink, onChunk) {
   let lineLength = 0; // bytes of the current line, without a carriage return
   let blank = 0; // the number of the first blank line (0: none)
   let last = -1; // the last kept byte
+  let seqLength = 0; // of the current record (checkRecords)
+  const blankError = (line) => new ReadError(`${label} has a blank line (line ${line.toLocaleString('en-US')}). A FASTQ file has no blank lines. Remove it, or check that the file is FASTQ.`);
+  const checkStart = (line, byte) => { // `line` counts from 0
+    if (line % 4 === 0 && byte !== 64) throw badRecord(label, line, NO_AT);
+    if (line % 4 === 2 && byte !== 43) throw badRecord(label, line, NO_PLUS);
+  };
+  const checkEnd = (line) => {
+    if (lineLength === 0) throw blankError(line + 1);
+    if (line % 4 === 1) seqLength = lineLength;
+    if (line % 4 === 3 && lineLength !== seqLength) throw badRecord(label, line, badQuality(seqLength, lineLength));
+  };
   const feed = (bytes) => {
     if (cut) return;
     let seen = 0;
     for (let i = 0; i < bytes.length; i++) {
       const b = bytes[i];
       if (b === NL) {
+        if (checkRecords) checkEnd(lines + seen);
         if (lineLength === 0 && !blank) blank = lines + seen + 1;
         lineLength = 0;
         if (++seen + lines === target) { bytes = bytes.subarray(0, i + 1); cut = true; break; }
-      } else if (b !== 13) lineLength++;
+      } else if (b !== 13) {
+        if (checkRecords && lineLength === 0) checkStart(lines + seen, b);
+        lineLength++;
+      }
     }
     lines += seen;
     if (bytes.length) { last = bytes[bytes.length - 1]; sink(bytes); }
@@ -58,6 +81,7 @@ async function scan(file, maxRecords, label, signal, onRecords, sink, onChunk) {
       if (done) {
         if (gunzip) {
           try { gunzip.push(new Uint8Array(0), true); } catch (error) {
+            if (error instanceof ReadError) throw error; // from checkRecords, not from the gzip reader
             throw new ReadError(`${label} is not a complete gzip file (${error.message}). The file is damaged or cut short.`);
           }
         }
@@ -65,12 +89,12 @@ async function scan(file, maxRecords, label, signal, onRecords, sink, onChunk) {
       }
       if (gunzip) {
         try { gunzip.push(value, false); } catch (error) {
+          if (error instanceof ReadError) throw error;
           if (!cut) throw new ReadError(`${label} is not a valid gzip file (${error.message}).`);
         }
       } else {
         feed(value);
       }
-      if (onChunk) await onChunk();
       if (lines - reported >= 40000) { reported = lines; onRecords(Math.floor(lines / 4)); }
     }
   } finally {
@@ -78,9 +102,12 @@ async function scan(file, maxRecords, label, signal, onRecords, sink, onChunk) {
   }
   // A file whose last line has no newline: the line still counts.
   const addNewline = !cut && total > 0 && last !== NL;
-  if (addNewline) lines += 1;
+  if (addNewline) {
+    if (checkRecords) checkEnd(lines);
+    lines += 1;
+  }
   if (total === 0) throw new ReadError(`${label} is empty after gunzip.`);
-  if (blank) throw new ReadError(`${label} has a blank line (line ${blank.toLocaleString('en-US')}). A FASTQ file has no blank lines. Remove it, or check that the file is FASTQ.`);
+  if (blank) throw blankError(blank);
   if (lines % 4 !== 0) {
     throw new ReadError(`${label} ends inside a record: it has ${lines} lines, which is not a multiple of 4. A FASTQ record has 4 lines. The file may be cut short.`);
   }
@@ -112,53 +139,17 @@ export async function firstRecords(file, maxRecords, label, { signal, onRecords 
 }
 
 /**
- * Read all of `file` once, keeping nothing: count its records and check it as `scan` does (a complete gzip, no blank line,
- * whole records). Used next to an all-reads kallisto run, which reads the same file itself, so the page can still check
- * n_processed and that the two mates have the same number of records. Memory: one chunk at a time.
+ * Read all of `file` once, keeping nothing: count its records and check it (a complete gzip, no blank line, whole records,
+ * and the record format of checkFastq). kallisto itself stops at a damaged record with exit 0 and no message.
+ * Used next to an all-reads kallisto run, which reads the same file itself, so the page can still check n_processed and that the two mates have the same number of records. Memory: one chunk at a time.
  * Returns `{ records }`.
  */
 export async function countRecords(file, label, { signal, onRecords = () => {} } = {}) {
   if (file.size === 0) throw new ReadError(`${label} is empty (0 bytes).`);
-  const res = await scan(file, Infinity, label, signal, onRecords, () => {});
+  const res = await scan(file, Infinity, label, signal, onRecords, () => {}, true);
   onRecords(res.lines / 4);
   return { records: res.lines / 4 };
 }
-
-/**
- * Stream records of `file` directly into a `StreamRingBuffer`.
- * Decompresses and writes chunks on-the-fly, pausing via ring buffer backpressure.
- * Closes the ring buffer on completion.
- */
-export async function streamFastqRecords(file, maxRecords, label, ring, { signal, onRecords = () => {} } = {}) {
-  if (file.size === 0) {
-    ring.abort();
-    throw new ReadError(`${label} is empty (0 bytes).`);
-  }
-  const pending = [];
-  const sink = (chunk) => {
-    pending.push(chunk);
-  };
-  const onChunk = async () => {
-    while (pending.length) {
-      const chunk = pending.shift();
-      await ring.write(chunk);
-    }
-  };
-  try {
-    const res = await scan(file, maxRecords, label, signal, onRecords, sink, onChunk);
-    await onChunk();
-    if (res.addNewline) {
-      await ring.write(new Uint8Array([NL]));
-    }
-    ring.close();
-    onRecords(Math.floor(res.lines / 4));
-    return { records: Math.floor(res.lines / 4), wholeFile: !res.cut };
-  } catch (error) {
-    ring.abort();
-    throw error;
-  }
-}
-
 
 /** The sequence length of the first record of FASTQ bytes (line 2, without a carriage return). */
 export function firstReadLength(bytes) {
@@ -193,12 +184,10 @@ export function checkFastq(bytes, label) {
     let end = i;
     if (end > start && bytes[end - 1] === 13) end--; // CRLF
     const kind = line % 4;
-    const record = Math.floor(line / 4) + 1;
-    const bad = (why) => new ReadError(`${label} is not a FASTQ file: record ${record.toLocaleString('en-US')} (line ${(line + 1).toLocaleString('en-US')}) ${why}.`);
-    if (kind === 0 && bytes[start] !== 64) throw bad('does not start with "@"');
+    if (kind === 0 && bytes[start] !== 64) throw badRecord(label, line, NO_AT);
     if (kind === 1) seqLength = end - start;
-    if (kind === 2 && bytes[start] !== 43) throw bad('has no "+" line');
-    if (kind === 3 && end - start !== seqLength) throw bad(`has ${seqLength} bases but ${end - start} quality letters`);
+    if (kind === 2 && bytes[start] !== 43) throw badRecord(label, line, NO_PLUS);
+    if (kind === 3 && end - start !== seqLength) throw badRecord(label, line, badQuality(seqLength, end - start));
     line++;
     start = i + 1;
   }

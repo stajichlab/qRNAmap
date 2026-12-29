@@ -382,3 +382,27 @@ test('persistence: reload restores saved results with same genome and N, and not
 
   assert.deepEqual(errors, []);
 });
+
+test('a count matrix that cannot be assembled gives a message, and the old results are removed', async (t) => {
+  const { page, errors } = await open(t);
+  await fillRow(page, 0, { name: 'S1', condition: 'ctl', mate1: 's1_R1.fastq.gz', mate2: 's1_R2.fastq.gz' });
+  await run(page);
+  await page.waitForSelector('#results-count-table tbody tr');
+  assert.equal(await page.isVisible('#results-error'), false);
+  const again = (count) => page.evaluate((n) => {
+    const { state } = window.qrnamapApp;
+    const counts = state.samples[0].geneCounts;
+    counts[Object.keys(counts)[0]] = n;
+    document.dispatchEvent(new CustomEvent('qrnamap:samples-done', { detail: { samples: state.samples, preview: state.preview } }));
+  }, count);
+  await again(1.5); // assemble_matrix takes whole numbers only
+  await page.waitForSelector('#results-error:not([hidden])', { timeout: 5000 });
+  assert.match(await page.textContent('#results-error'), /^The count matrix could not be made: sample 'S1': count of gene '.+' is not a non-negative integer/);
+  assert.equal(await page.locator('#results-count-table tr').count(), 0);
+  assert.equal(await page.locator('#results-mapping-table tr').count(), 0);
+  // A later good run removes the message.
+  await again(1);
+  await page.waitForSelector('#results-count-table tbody tr');
+  assert.equal(await page.isVisible('#results-error'), false);
+  assert.deepEqual(errors, []);
+});
