@@ -17,6 +17,7 @@ so they would give almost no counts against this genome.
 - expected_quant.tsv: `case<TAB>gene<TAB>count`, the gene counts (`<sample>.genecounts.tsv.zst` without its header) of `qrnamap quant` (kallisto 0.52.0 from PATH) for
   case s1, s2, s3 (all reads) and s1_first100 (the first 100 pairs of s1, the page cut with N = 100).
   s3 runs with --fragment-length 200,20.
+  s1_forward, s1_reverse, s3_forward and s3_reverse are s1 and s3 with --strandedness forward or reverse.
 - expected_runinfo.tsv: `case<TAB>pairs<TAB>n_processed<TAB>n_pseudoaligned` from run_info.json of the same runs.
 - PROVENANCE.tsv: the rows of the files above are replaced (other rows are kept).
 Python standard library, plus `zstd` on PATH to read the CLI output. No network.
@@ -86,13 +87,15 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def cli_quant(qrnamap: str, tmp: Path, case: str, fastq1: Path, fastq2, tx_fa: Path, tx2gene: Path):
+def cli_quant(qrnamap: str, tmp: Path, case: str, fastq1: Path, fastq2, tx_fa: Path, tx2gene: Path,
+              strandedness: str = "unstranded"):
     work = tmp / case
     work.mkdir()
     sheet = work / "samples.tsv"
     sheet.write_text(f"sample\tfastq1\tfastq2\n{case}\t{fastq1}\t{fastq2 or ''}\n")
     cmd = [qrnamap, "quant", "--samples", str(sheet), "--transcripts", str(tx_fa), "--tx2gene", str(tx2gene),
-           "--out", str(work / "out"), "--tmpdir", str(work / "tmp")]
+           "--out", str(work / "out"), "--tmpdir", str(work / "tmp"),
+           "--strandedness", strandedness]
     if fastq2 is None:
         cmd += ["--fragment-length", "200,20"]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
@@ -129,7 +132,8 @@ def main() -> int:
         plain = tmp / "plain"
         plain.mkdir()
         cases = {"s1": (s1[0], s1[1]), "s2": (s2[0], s2[1]), "s3": (s3[0], None),
-                 "s1_first100": (first(s1[0], 100), first(s1[1], 100))}
+                 "s1_first100": (first(s1[0], 100), first(s1[1], 100)),
+                 "s1_forward": s1, "s1_reverse": s1, "s3_forward": s3, "s3_reverse": s3}
         quant_rows, info_rows = ["case\tgene\tcount"], ["case\tpairs\tn_processed\tn_pseudoaligned"]
         for case, (m1, m2) in cases.items():
             p1 = plain / f"{case}_1.fastq"
@@ -138,7 +142,8 @@ def main() -> int:
             if m2 is not None:
                 p2 = plain / f"{case}_2.fastq"
                 p2.write_bytes(m2)
-            counts, info = cli_quant(qrnamap, tmp, case, p1, p2, tx_fa, tx2gene)
+            strand = case.split("_")[-1] if case.endswith(("_forward", "_reverse")) else "unstranded"
+            counts, info = cli_quant(qrnamap, tmp, case, p1, p2, tx_fa, tx2gene, strand)
             for line in counts.splitlines()[1:]:  # the first line is the header `gene<TAB><sample>`
                 if line.strip():
                     quant_rows.append(f"{case}\t{line}")

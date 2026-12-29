@@ -99,9 +99,10 @@ export function createQuant(app, { onChange = () => {}, onProgress = () => {} } 
   /**
    * `pairs`: the page field (an upper bound). `limitOverride`: the measurement option ?preview_pairs (replaces the read-length limit), or 0.
    * `allReads`: kallisto reads every read of the files, streamed from the File objects (worker.js quantAllReads); `pairs` is then unused.
+   * `strandedness`: `unstranded`, `forward` or `reverse`, for every sample (the `--strandedness` of the command-line tool).
    * `parallel`: samples at a time in the page (1 to MAX_PARALLEL; default autoParallel()).
    */
-  async function run(jobs, pairs, limitOverride = 0, { allReads = false, parallel = autoParallel() } = {}) {
+  async function run(jobs, pairs, limitOverride = 0, { allReads = false, strandedness = 'unstranded', parallel = autoParallel() } = {}) {
     const mine = ++runNumber;
     const state = app.state;
     state.preview = { n: null, label: '' };
@@ -111,7 +112,7 @@ export function createQuant(app, { onChange = () => {}, onProgress = () => {} } 
       fastq1: j.mate1?.name || (j.paths1 ? j.paths1.map((p) => p.split(/[\\/]/).pop()).join(',') : '') || j.fastq1 || '',
       fastq2: j.mate2?.name || (j.paths2 ? j.paths2.map((p) => p.split(/[\\/]/).pop()).join(',') : '') || j.fastq2 || '',
       status: 'waiting', nPairs: 0, processed: 0, pseudoaligned: 0,
-      fraction: 0, allPairs: false, previewN: 0, readLength: 0, geneCounts: null, error: '', warning: '', reruns: 0,
+      fraction: 0, allPairs: false, previewN: 0, readLength: 0, geneCounts: null, error: '', warning: '', reruns: 0, strandedness,
     }));
     state.samplesPhase = 'running';
     state.samples.forEach(onChange);
@@ -160,7 +161,7 @@ export function createQuant(app, { onChange = () => {}, onProgress = () => {} } 
             fastq2: job.paths2 || [],
             index_path: state.nativeIndexPath,
             tx2gene: state.tx2gene,
-            strandedness: app.state.strandedness || 'unstranded',
+            strandedness,
             fragment_mean: job.fragment ? job.fragment[0] : null,
             fragment_sd: job.fragment ? job.fragment[1] : null,
             threads: null,
@@ -185,7 +186,7 @@ export function createQuant(app, { onChange = () => {}, onProgress = () => {} } 
             native: true,
           });
         } else {
-          const done = await request(ctl, { name: job.name, mate1: job.mate1, mate2: job.mate2, pairs, limitOverride, allReads, fragment: job.fragment, nTranscripts: state.nTranscripts, parallel: width }, report);
+          const done = await request(ctl, { name: job.name, mate1: job.mate1, mate2: job.mate2, pairs, limitOverride, allReads, fragment: job.fragment, strandedness, nTranscripts: state.nTranscripts, parallel: width }, report);
           const counts = JSON.parse(gene_counts(done.abundance, state.tx2gene));
           Object.assign(sample, {
             status: 'done', nPairs: done.nPairs, processed: done.runInfo.n_processed, pseudoaligned: done.runInfo.n_pseudoaligned,

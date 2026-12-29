@@ -6,7 +6,8 @@ This document describes the two parallel development tracks and agent roles esta
 > `desktop-native-exec`). The page now has three ways to count: **Preview** (first 75,000 to 200,000 pairs), **All reads
 > (streamed)** (kallisto.wasm reads the picked Files on demand through `mountBlobFile`; no SharedArrayBuffer needed), and, in
 > the desktop app, **Native, full depth** (native kallisto 0.52 on files chosen with the desktop dialog). The ring-buffer path
-> described below still exists but runs only when the page is cross-origin isolated, which GitHub Pages is not.
+> (`stream-ring.js`, `streamFastqRecords`) was deleted on 2026-12-28: it needed cross-origin isolation, which GitHub Pages does not
+> give, so it never ran, and it hung when the two mates had different record counts. Section 2 below is history.
 > Open work: measure "All reads" at millions of reads in Chromium, Firefox and WebKit before it becomes the default.
 
 ---
@@ -28,7 +29,7 @@ and `QRNAMAP_SAMPLE_SHEET` (a local sample sheet for trying the desktop app).
 
 ---
 
-## 2. Track 1: Agent 1 (`stream-quant`)
+## 2. Track 1: Agent 1 (`stream-quant`) (history: the ring buffer was deleted, see the status above)
 
 ### Goal
 Provide a WebAssembly-compatible quantification pipeline where FASTQ files are decompressed and streamed **on-the-fly** into `kallisto.wasm` without holding uncompressed FASTQ records or entire files in memory.

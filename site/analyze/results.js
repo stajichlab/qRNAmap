@@ -675,7 +675,7 @@ export function createResultsStep({ $, app, shell }) {
     if (labelEl) labelEl.textContent = preview;
 
     const done = samples.filter((s) => s.status === 'done');
-    let html = '<thead><tr><th>Sample</th><th>Reads processed</th><th>Pseudoaligned</th><th>Pseudoaligned %</th><th>Note</th></tr></thead><tbody>';
+    let html = '<thead><tr><th>Sample</th><th>Reads processed</th><th>Pseudoaligned</th><th>Pseudoaligned %</th><th>Strandedness</th><th>Note</th></tr></thead><tbody>';
     for (const s of done) {
       const note = s.allPairs ? `all pairs (${fmt(s.nPairs)})` : preview;
       html += `<tr>` +
@@ -683,6 +683,7 @@ export function createResultsStep({ $, app, shell }) {
         `<td>${fmt(s.processed)}</td>` +
         `<td>${fmt(s.pseudoaligned)}</td>` +
         `<td>${(s.fraction * 100).toFixed(1)}%</td>` +
+        `<td>${escSvg(s.strandedness || 'unstranded')}</td>` + // results saved before the setting existed were unstranded
         `<td>${escSvg(note)}</td>` +
         `</tr>`;
     }
@@ -1204,11 +1205,35 @@ export function createResultsStep({ $, app, shell }) {
     }
   });
 
+  /** Remove every result from the page and from the browser store. */
+  function clearResults() {
+    currentResults = null;
+    matrixRows = [];
+    $('results-mapping-table').innerHTML = '';
+    $('results-count-table').innerHTML = '';
+    $('heatmap-container').innerHTML = '';
+    $('pca-container').innerHTML = '';
+    $('volcano-container').innerHTML = '';
+    $('volcano-summary').textContent = '';
+    currentDeResults = [];
+    screenDeResults = [];
+    deseq2Results = null;
+    currentContrast = null;
+    if ($('de-r-box')) $('de-r-box').hidden = true;
+    writeStore({ [STORE_KEY]: null }).catch(() => {});
+  }
+
+  function showResultsError(text) {
+    $('results-error').textContent = text;
+    $('results-error').hidden = !text;
+  }
+
   // Display results from completed samples
   async function displayResults() {
     const doneSamples = (app.state.samples || []).filter((s) => s.status === 'done');
     if (!doneSamples.length) return;
 
+    showResultsError('');
     const preview = previewLabelText();
     const prevEl = $('results-preview-label');
     if (prevEl) prevEl.textContent = preview;
@@ -1226,9 +1251,9 @@ export function createResultsStep({ $, app, shell }) {
       const assembled = JSON.parse(assemble_matrix(matrixPayload));
       matrixTsv = assembled.tsv;
     } catch (e) {
-      console.error('Failed to assemble matrix:', e);
-      const table = document.getElementById('count-table');
-      if (table) table.innerHTML = `<p class="qc-message">Error assembling count matrix: ${escSvg(e?.message || String(e))}</p>`;
+      // Not the results of an earlier run: they would look like the results of this one.
+      clearResults();
+      showResultsError(`The count matrix could not be made: ${e?.message || String(e)}`);
       return;
     }
     const sampleNames = doneSamples.map((s) => s.name);
@@ -1283,6 +1308,7 @@ export function createResultsStep({ $, app, shell }) {
         allPairs: s.allPairs,
         previewN: s.previewN,
         readLength: s.readLength,
+        strandedness: s.strandedness,
         geneCounts: s.geneCounts,
       })),
       preview: app.state.preview,
@@ -1299,20 +1325,8 @@ export function createResultsStep({ $, app, shell }) {
 
   // Reset when worker replaced or genome changed
   window.addEventListener('qrnamap:worker-replaced', () => {
-    currentResults = null;
-    matrixRows = [];
-    $('results-mapping-table').innerHTML = '';
-    $('results-count-table').innerHTML = '';
-    $('heatmap-container').innerHTML = '';
-    $('pca-container').innerHTML = '';
-    $('volcano-container').innerHTML = '';
-    $('volcano-summary').textContent = '';
-    currentDeResults = [];
-    screenDeResults = [];
-    deseq2Results = null;
-    currentContrast = null;
-    if ($('de-r-box')) $('de-r-box').hidden = true;
-    writeStore({ [STORE_KEY]: null }).catch(() => {});
+    clearResults();
+    showResultsError('');
   });
 
   // Restore saved results on load if matching genome & N
