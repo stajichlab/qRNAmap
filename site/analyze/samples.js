@@ -516,9 +516,11 @@ export function createSamplesStep({ $, app, shell }) {
       label = el('p', { id: 'preview-label', className: 'preview-label' });
       $('samples-results').append(label);
     }
-    label.textContent = app.state.preview.label === 'all reads'
+    const strand = app.state.samples.find((s) => s.status === 'done').strandedness;
+    const library = strand && strand !== 'unstranded' ? ` Library: ${strand}-stranded.` : '';
+    label.textContent = (app.state.preview.label === 'all reads'
       ? 'Counts: all reads of each sample (streamed from the files).'
-      : `Counts: ${app.state.preview.label} of each sample. A sample with fewer pairs uses all its pairs ("all pairs").`;
+      : `Counts: ${app.state.preview.label} of each sample. A sample with fewer pairs uses all its pairs ("all pairs").`) + library;
   }
 
   const busy = (flag) => {
@@ -555,7 +557,7 @@ export function createSamplesStep({ $, app, shell }) {
     runRows = [...model.rows];
     busy(true);
     try {
-      await quant.run(checked.jobs, checked.pairs, LIMIT_OVERRIDE, { allReads: checked.allReads, parallel: samplesAtATime() });
+      await quant.run(checked.jobs, checked.pairs, LIMIT_OVERRIDE, { allReads: checked.allReads, strandedness: $('strandedness').value, parallel: samplesAtATime() });
     } finally {
       busy(false);
     }

@@ -1,5 +1,3 @@
-import { execute } from './execute.mjs';
-
 const isNode = typeof process !== 'undefined' && process.versions?.node;
 let post;
 let receive;
@@ -14,6 +12,8 @@ if (isNode) {
 
 receive(async request => {
   try {
+    // With the query of this file (the page's build stamp, `?v=...`), so a browser cannot pair it with an older cached execute.mjs.
+    const { execute } = await import(`./execute.mjs${new URL(import.meta.url).search}`);
     const result = await execute(request);
     const transfer = [...new Set([result.stdout.buffer, result.stderr.buffer, ...result.files.map(file => file.data.buffer)])];
     post({ type: 'result', result }, transfer);

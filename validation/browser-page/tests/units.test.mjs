@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { checkAbundance } from '../../../site/analyze/abundance-check.js';
 import { baseName, pageRules, filesByName, sheetText } from '../../../site/analyze/sheet.js';
-import { firstRecords, checkFastq, firstNameStem, firstReadLength, streamFastqRecords } from '../../../site/analyze/fastq.js';
-import { StreamRingBuffer } from '../../../site/analyze/stream-ring.js';
+import { firstRecords, checkFastq, firstNameStem, firstReadLength, countRecords, ReadError } from '../../../site/analyze/fastq.js';
 import { geneExternalLinks, genePopupHtml } from '../../../site/analyze/gene-links.js';
 import * as builder from '../../../site/sheet/builder.js';
 import { parseDeseq2Csv } from '../../../site/analyze/de-csv.js';
@@ -177,40 +176,41 @@ test('geneExternalLinks: no dbxref but a numeric gene_id still links NCBI; nothi
   assert.deepEqual(geneExternalLinks('anything', undefined), []);
 });
 
-test('StreamRingBuffer and streamFastqRecords: streams gzip and plain FASTQ records through ring buffer', async () => {
-  const { Worker } = await import('node:worker_threads');
-  const text = fastq(20);
-  const ring = new StreamRingBuffer(null, 16384); // 16 KB ring buffer
-  const gzBlob = new Blob([gzipSync(text)]);
-
-  const worker = new Worker(`
-    import { parentPort, workerData } from 'node:worker_threads';
-    import { StreamRingBuffer } from './site/analyze/stream-ring.js';
-    const ring = new StreamRingBuffer(workerData.sab);
-    const buf = new Uint8Array(1024);
-    const chunks = [];
-    while (true) {
-      const n = ring.read(buf, 0, buf.length);
-      if (n === 0) break;
-      chunks.push(buf.slice(0, n));
+test('countRecords: counts good files and names the first bad record, plain and gzip, whatever the chunk size', async () => {
+  // A File whose stream gives chunks of `size` bytes, so lines are cut at every place.
+  const chunked = (data, size) => ({
+    size: data.length,
+    slice: (a, b) => new Blob([data.slice(a, b)]),
+    stream: () => new ReadableStream({
+      start(c) { for (let i = 0; i < data.length; i += size) c.enqueue(new Uint8Array(data.slice(i, i + size))); c.close(); },
+    }),
+  });
+  const good = fastq(20);
+  const edit = (line, text) => { const l = good.split('\n'); l[line] = text; return l.join('\n'); };
+  const cases = [
+    [edit(4 * 7, 'r8'), /^m1 is not a FASTQ file: record 8 \(line 29\) does not start with "@"\.$/],
+    [edit(4 * 7 + 2, 'x'), /^m1 is not a FASTQ file: record 8 \(line 31\) has no "\+" line\.$/],
+    [edit(4 * 7 + 3, 'III'), /^m1 is not a FASTQ file: record 8 \(line 32\) has \d+ bases but 3 quality letters\.$/],
+    [edit(4 * 19 + 3, 'III').trimEnd(), /^m1 is not a FASTQ file: record 20 \(line 80\) has \d+ bases but 3 quality letters\.$/], // no newline at the end
+    [edit(4 * 7 + 1, ''), /^m1 has a blank line \(line 30\)/],
+  ];
+  for (const size of [1, 7, 65536]) {
+    for (const pack of [(t) => Buffer.from(t), (t) => gzipSync(t)]) {
+      for (const text of [good, good.trimEnd(), good.replaceAll('\n', '\r\n')]) {
+        assert.deepEqual(await countRecords(chunked(pack(text), size), 'm1'), { records: 20 });
+      }
+      for (const [text, message] of cases) {
+        await assert.rejects(countRecords(chunked(pack(text), size), 'm1'), (e) => e instanceof ReadError && message.test(e.message), String(message));
+      }
     }
-    const total = chunks.reduce((a, b) => a + b.length, 0);
-    const joined = new Uint8Array(total);
-    let off = 0;
-    for (const c of chunks) { joined.set(c, off); off += c.length; }
-    parentPort.postMessage({ total, text: new TextDecoder().decode(joined) });
-  `, { eval: true, type: 'module', workerData: { sab: ring.sab } });
-
-  const [streamRes, workerRes] = await Promise.all([
-    streamFastqRecords(gzBlob, 15, 'test-mate', ring),
-    new Promise(res => worker.on('message', res))
-  ]);
-
-  assert.equal(streamRes.records, 15);
-  assert.equal(streamRes.wholeFile, false);
-  assert.equal(workerRes.text, fastq(15));
+  }
 });
 
+test('ToolRunner refuses a device that is not a File or Blob', async () => {
+  const { ToolRunner } = await import('../../../site/vendor/kallisto/runtime/index.mjs');
+  const runner = new ToolRunner({ moduleUrl: new URL('../../../site/vendor/kallisto/kallisto.mjs', import.meta.url) });
+  await assert.rejects(runner.run([], { devices: [{ path: 'r1.fastq' }] }), /device must have a File or Blob/);
+});
 
 test('mountBlobFile: a File-backed file in the real kallisto.mjs FS has the blob size and its bytes, read through a small window', async () => {
   const { mountBlobFile } = await import('../../../site/vendor/kallisto/runtime/execute.mjs');

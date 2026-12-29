@@ -129,6 +129,16 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
         <p class="small">Fragment length for single-end samples (kallisto needs it, as the command-line tool does with <code>--fragment-length MEAN,SD</code>):</p>
         <label for="frag-mean">Mean</label> <input id="frag-mean" type="number" min="1" step="any" size="6">
         <label for="frag-sd">SD</label> <input id="frag-sd" type="number" min="0" step="any" size="6">
+        <p><label for="strandedness">Strandedness of the libraries</label>
+          <select id="strandedness">
+            <option value="unstranded" selected>unstranded</option>
+            <option value="forward">forward</option>
+            <option value="reverse">reverse</option>
+          </select>
+          <span class="small">One setting for all samples, as <code>--strandedness</code> of the command-line tool. Forward: read 1 is on the
+            transcript strand. Reverse: read 1 is on the opposite strand (for example dUTP kits). With "unstranded", the reads of a stranded
+            library can also count for a gene on the other strand. A wrong strand loses most of the reads.
+            <code>qrnamap strand-check</code> finds the setting from your reads.</span></p>
         <fieldset id="native-mode-options" class="choice-cards" hidden>
           <legend>How to count the reads</legend>
           <label class="choice-card"><input type="radio" name="quant-exec-mode" id="mode-native" value="native" checked>
@@ -177,6 +187,7 @@ try { var t = localStorage.getItem('qrnamap-theme'); if (t === 'light' || t === 
   <fieldset id="fs-results" disabled>
     <div id="results-panel">
       <p id="results-preview-label" class="preview-label"></p>
+      <p id="results-error" class="error" role="alert" hidden></p>
 
       <div id="results-downloads" class="note">
         <h3>Downloads</h3>

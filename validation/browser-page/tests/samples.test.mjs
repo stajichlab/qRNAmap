@@ -39,7 +39,7 @@ for (const line of readFileSync(join(FIX, 'expected_quant.tsv'), 'utf8').trim().
 
 // ------------------------------------------------------------------ static server with the kallisto.mjs switches
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' };
-const hooks = { damage: 0, damageWhat: 'abundance', hold: false, holdSkip: 0, release: null, kallistoRequests: 0 };
+const hooks = { damage: 0, damageWhat: 'abundance', hold: false, holdSkip: 0, release: null, kallistoRequests: 0, vendorUrls: new Set() };
 // A kallisto module that runs the real one, then writes the largest est_counts token of abundance.tsv three times
 // (as Firefox wrote `9` as `999` in the measurements), or (WHAT = runinfo) cuts run_info.json in half, or (WHAT = memory) fails
 // to start the way an allocation failure does.
@@ -73,6 +73,7 @@ export default async function (options) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
+  if (path.startsWith('/vendor/kallisto/')) hooks.vendorUrls.add(req.url);
   const headers = (type) => ({ 'content-type': type, 'cache-control': 'no-store' });
   if (path === '/vendor/kallisto/kallisto.mjs' && !url.searchParams.has('real')) {
     hooks.kallistoRequests++;
@@ -687,6 +688,56 @@ test('all reads (streamed): mates with different record counts and a cut gzip gi
   assert.equal(samples[1].status, 'error');
   assert.match(samples[1].error, /cut_R2\.fastq\.gz.* (not a complete gzip file|not a valid gzip file)/);
   assertCounts(samples[2], 's1');
+  assert.deepEqual(errors, []);
+});
+
+test('all reads (streamed): a damaged record is named, and kallisto does not run a second time', async (t) => {
+  const { page, errors } = await open(t);
+  await page.check('#depth-all');
+  const lines = fixture('s2_R1.fastq').toString().split('\n');
+  lines[4 * 100 + 3] = 'III';
+  const bad = { name: 'bad_R1.fastq', mimeType: 'text/plain', buffer: Buffer.from(lines.join('\n')) };
+  await fillRow(page, 0, { name: 'A', condition: 'x', mate1: bad, mate2: 's2_R2.fastq' });
+  const [s] = await run(page);
+  assert.equal(s.status, 'error');
+  assert.equal(s.error, 'Mate 1 of sample A (bad_R1.fastq) is not a FASTQ file: record 101 (line 404) has 50 bases but 3 quality letters.');
+  assert.deepEqual(errors, []);
+});
+
+test('every kallisto file is loaded with the build stamp, so a cached old file cannot meet a new one', async (t) => {
+  hooks.vendorUrls.clear();
+  await open(t); // builds an index, so every kallisto file is loaded
+  const urls = [...hooks.vendorUrls];
+  for (const f of ['kallisto.mjs', 'kallisto.wasm', 'runtime/index.mjs', 'runtime/worker.mjs', 'runtime/execute.mjs']) {
+    assert.ok(urls.some((u) => u.startsWith(`/vendor/kallisto/${f}`)), `${f} was loaded: ${urls.join(' ')}`);
+  }
+  const stamps = new Set(urls.map((u) => new URL(u, base).searchParams.get('v')));
+  assert.equal(stamps.size, 1, urls.join(' '));
+  assert.match([...stamps][0] ?? '', /^[0-9a-f]{10}$/, urls.join(' '));
+});
+
+// ------------------------------------------------------------------ strandedness
+test('strandedness: forward and reverse give the gene counts of the CLI, in the preview and with all reads', async (t) => {
+  const { page, errors } = await open(t);
+  assert.equal(await page.inputValue('#strandedness'), 'unstranded');
+  assert.notDeepEqual(expected.s1_forward.counts, expected.s1_reverse.counts, 'the fixture tells the strands apart');
+  await fillRow(page, 0, { name: 'S1', condition: 'ctl', mate1: 's1_R1.fastq.gz', mate2: 's1_R2.fastq.gz' });
+  await fillRow(page, 1, { name: 'S3', condition: 'trt', mate1: 's3.fastq.gz' });
+  await page.fill('#frag-mean', '200');
+  await page.fill('#frag-sd', '20');
+  for (const [depth, strand, flag] of [['preview', 'forward', '--fr-stranded'], ['preview', 'reverse', '--rf-stranded'], ['all', 'forward', '--fr-stranded'], ['all', 'reverse', '--rf-stranded']]) {
+    await page.check(`#depth-${depth}`);
+    await page.selectOption('#strandedness', strand);
+    const samples = await run(page);
+    assertCounts(samples[0], `s1_${strand}`);
+    assertCounts(samples[1], `s3_${strand}`);
+    for (const s of samples) {
+      assert.ok(s.args.includes(flag), s.args.join(' '));
+      assert.equal(s.strandedness, strand);
+    }
+    assert.match(await page.textContent('#preview-label'), new RegExp(`Library: ${strand}-stranded\\.$`));
+    assert.match(await page.textContent('#results-mapping-table tbody tr'), new RegExp(strand));
+  }
   assert.deepEqual(errors, []);
 });
 

@@ -7,14 +7,13 @@ import init, { kallisto_args } from '../pkg-web/qrnamap_wasm.js?v=__BUILD__';
 import { prepareTranscripts, StepError } from './prep.js?v=__BUILD__';
 import { VerifyingGunzip } from '../gz.js?v=__BUILD__';
 import { ToolRunner } from '../vendor/kallisto/runtime/index.mjs?v=__BUILD__';
-import { firstRecords, checkFastq, firstNameStem, firstReadLength, streamFastqRecords, countRecords, ReadError } from './fastq.js?v=__BUILD__';
-import { StreamRingBuffer } from './stream-ring.js?v=__BUILD__';
+import { firstRecords, checkFastq, firstNameStem, firstReadLength, countRecords, ReadError } from './fastq.js?v=__BUILD__';
 import { previewLimit, HARD_LIMIT } from './preview-limit.js?v=__BUILD__';
 import { checkAbundance } from './abundance-check.js?v=__BUILD__';
 
 const ready = init({ module_or_path: new URL('../pkg-web/qrnamap_wasm_bg.wasm?v=__BUILD__', import.meta.url) });
-// Stamped like the page files, so a cached old kallisto cannot meet a new page. The runtime worker imports execute.mjs without a stamp
-// (a vendored file, not changed).
+// Stamped like the page files, so a cached old kallisto cannot meet a new page. The runtime passes the stamp on
+// to execute.mjs and kallisto.wasm.
 const KALLISTO = new URL('../vendor/kallisto/kallisto.mjs?v=__BUILD__', import.meta.url);
 const RUNTIME_WORKER = new URL('../vendor/kallisto/runtime/worker.mjs?v=__BUILD__', import.meta.url);
 /** The genome of the page, or null. */
@@ -166,7 +165,7 @@ async function kallistoQuant(args, files, signal, devices = []) {
   }
   const stderr = new TextDecoder().decode(run.stderr);
   if (run.exitCode !== 0 && /zero reads pseudoaligned/.test(stderr)) {
-    throw new StepError('input', 'No read pseudoaligned to the transcripts of this genome (kallisto: "zero reads pseudoaligned"). Check that the reads come from this organism and that they are RNA-seq reads.');
+    throw new StepError('input', 'No read pseudoaligned to the transcripts of this genome (kallisto: "zero reads pseudoaligned"). Check that the reads come from this organism, that they are RNA-seq reads, and that the strandedness setting is right.');
   }
   if (run.exitCode !== 0 || run.missingOutputs.length) {
     const tail = stderr.trim().split('\n').slice(-3).join(' ');
@@ -200,7 +199,7 @@ function outputProblems(result, nPairs, nTranscripts, unit) {
  * Nothing of the sample is kept after the answer.
  */
 async function quantSample(message, signal) {
-  const { id, name, fragment, nTranscripts, limitOverride } = message;
+  const { id, name, fragment, strandedness, nTranscripts, limitOverride } = message;
   const { mate1, mate2 } = message;
   message.mate1 = null; // the request must not keep the files
   message.mate2 = null;
@@ -229,115 +228,55 @@ async function quantSample(message, signal) {
     if (a !== b) warning = `the first read names of the two mates differ ("${a}" and "${b}"). Check that the two files belong together.`;
   }
   const unit = mate2 ? 'pairs' : 'reads';
-  if (message.allReads) return quantAllReads({ id, name, fragment, nTranscripts, mate1, mate2, readLength, warning, unit }, signal, progress);
+  if (message.allReads) return quantAllReads({ id, name, fragment, strandedness, nTranscripts, mate1, mate2, readLength, warning, unit }, signal, progress);
   const limit = limitOverride ? Math.min(limitOverride, HARD_LIMIT) : previewLimit(readLength);
   const pairs = Math.min(message.pairs, limit);
   await ready;
   const args = JSON.parse(kallisto_args(JSON.stringify({
     kind: 'quant', sample: { name, fastq1: ['r1.fastq'], fastq2: mate2 ? ['r2.fastq'] : [] },
-    index: 'transcripts.idx', out: 'kq', threads: 1, ...(mate2 ? {} : { fragment_len: fragment }),
+    index: 'transcripts.idx', out: 'kq', threads: 1, strandedness, ...(mate2 ? {} : { fragment_len: fragment }),
   })));
 
-  const canStream = typeof SharedArrayBuffer !== 'undefined';
+  const read = async (file, mate) => {
+    const label = `Mate ${mate} of sample ${name} (${file.name})`;
+    progress('prep', `Reading the first ${fmt(pairs)} records of mate ${mate} (${file.name})`);
+    const r = await firstRecords(file, pairs, label, { signal, onRecords: (n) => progress('prep', `Reading mate ${mate} (${file.name}): ${fmt(n)} records`) });
+    checkFastq(r.bytes, label);
+    return r;
+  };
+  const prepare = async () => {
+    const r1 = await read(mate1, 1);
+    const r2 = mate2 ? await read(mate2, 2) : null;
+    if (r2 && r1.records !== r2.records) {
+      const count = (r) => `${fmt(r.records)} records${r.wholeFile ? '' : ` in its first ${fmt(pairs)}`}`;
+      throw new StepError('input', `The mates of sample ${name} have different record counts: mate 1 (${mate1.name}) has ${count(r1)}, ` +
+        `mate 2 (${mate2.name}) has ${count(r2)}. kallisto pairs the records by position and stops at the shorter file without an error, so the page stops here. ` +
+        'Check that the two files belong together and are complete.');
+    }
+    const files = [{ path: 'transcripts.idx', data: genome.index }, { path: 'r1.fastq', data: r1.bytes }];
+    if (r2) files.push({ path: 'r2.fastq', data: r2.bytes });
+    return { files, nPairs: r1.records, wholeFile: r1.wholeFile && (!r2 || r2.wholeFile) };
+  };
+  let prepared = await prepare();
+  const { nPairs, wholeFile } = prepared;
   let result;
-  let nPairs = 0;
-  let wholeFile = false;
   let firstProblems = null;
-
-  if (canStream) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      if (attempt === 2) {
-        progress('prep', `The kallisto output failed the check (${firstProblems.join('; ')}). Streaming the files again for one more run.`);
-      }
-      progress('quant', `Streaming kallisto quant on up to ${fmt(pairs)} ${unit}${attempt === 2 ? ' (second run)' : ''}`);
-      const ring1 = new StreamRingBuffer();
-      const ring2 = mate2 ? new StreamRingBuffer() : null;
-      const devices = [{ path: 'r1.fastq', ring: ring1 }];
-      if (ring2) devices.push({ path: 'r2.fastq', ring: ring2 });
-      const files = [{ path: 'transcripts.idx', data: genome.index }];
-
-      const quantPromise = kallistoQuant(args, files, signal, devices);
-      const stream1 = streamFastqRecords(mate1, pairs, `Mate 1 of sample ${name} (${mate1.name})`, ring1, {
-        signal,
-        onRecords: (n) => progress('prep', `Streaming mate 1 (${mate1.name}): ${fmt(n)} ${unit}`)
-      });
-      const stream2 = ring2 ? streamFastqRecords(mate2, pairs, `Mate 2 of sample ${name} (${mate2.name})`, ring2, {
-        signal,
-        onRecords: (n) => progress('prep', `Streaming mate 2 (${mate2.name}): ${fmt(n)} ${unit}`)
-      }) : Promise.resolve(null);
-
-      let streamResults;
-      try {
-        [result, streamResults] = await Promise.all([
-          quantPromise,
-          Promise.all([stream1, stream2])
-        ]);
-      } catch (err) {
-        ring1.abort();
-        if (ring2) ring2.abort();
-        throw err;
-      }
-
-      const [r1, r2] = streamResults;
-      nPairs = r1.records;
-      wholeFile = r1.wholeFile && (!r2 || r2.wholeFile);
-
-      if (r2 && r1.records !== r2.records) {
-        const count = (r) => `${fmt(r.records)} records${r.wholeFile ? '' : ` in its first ${fmt(pairs)}`}`;
-        throw new StepError('input', `The mates of sample ${name} have different record counts: mate 1 (${mate1.name}) has ${count(r1)}, ` +
-          `mate 2 (${mate2.name}) has ${count(r2)}. kallisto pairs the records by position and stops at the shorter file without an error, so the page stops here. ` +
-          'Check that the two files belong together and are complete.');
-      }
-
-      const problems = outputProblems(result, nPairs, nTranscripts, unit);
-      if (!problems.length) break;
-      if (attempt === 2) {
-        throw new StepError('output', `kallisto wrote a damaged output twice for sample ${name} (first run: ${firstProblems.join('; ')}; second run: ${problems.join('; ')}). ` +
-          'The page does not use it. A damaged abundance.tsv was seen in Firefox in the measurements (docs/browser/page-v1-measurements.md). Try again, or use another browser or the command-line tool.');
-      }
-      firstProblems = problems;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    if (attempt === 2) {
+      progress('prep', `The kallisto output failed the check (${firstProblems.join('; ')}). Reading the files again for one more run.`);
+      prepared = await prepare();
     }
-  } else {
-    const read = async (file, mate) => {
-      const label = `Mate ${mate} of sample ${name} (${file.name})`;
-      progress('prep', `Reading the first ${fmt(pairs)} records of mate ${mate} (${file.name})`);
-      const r = await firstRecords(file, pairs, label, { signal, onRecords: (n) => progress('prep', `Reading mate ${mate} (${file.name}): ${fmt(n)} records`) });
-      checkFastq(r.bytes, label);
-      return r;
-    };
-    const prepare = async () => {
-      const r1 = await read(mate1, 1);
-      const r2 = mate2 ? await read(mate2, 2) : null;
-      if (r2 && r1.records !== r2.records) {
-        const count = (r) => `${fmt(r.records)} records${r.wholeFile ? '' : ` in its first ${fmt(pairs)}`}`;
-        throw new StepError('input', `The mates of sample ${name} have different record counts: mate 1 (${mate1.name}) has ${count(r1)}, ` +
-          `mate 2 (${mate2.name}) has ${count(r2)}. kallisto pairs the records by position and stops at the shorter file without an error, so the page stops here. ` +
-          'Check that the two files belong together and are complete.');
-      }
-      const files = [{ path: 'transcripts.idx', data: genome.index }, { path: 'r1.fastq', data: r1.bytes }];
-      if (r2) files.push({ path: 'r2.fastq', data: r2.bytes });
-      return { files, nPairs: r1.records, wholeFile: r1.wholeFile && (!r2 || r2.wholeFile) };
-    };
-    let prepared = await prepare();
-    nPairs = prepared.nPairs;
-    wholeFile = prepared.wholeFile;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      if (attempt === 2) {
-        progress('prep', `The kallisto output failed the check (${firstProblems.join('; ')}). Reading the files again for one more run.`);
-        prepared = await prepare();
-      }
-      progress('quant', `Running kallisto quant on ${fmt(nPairs)} ${unit}${attempt === 2 ? ' (second run)' : ''}`);
-      const files = prepared.files;
-      prepared = null;
-      result = await kallistoQuant(args, files, signal);
-      const problems = outputProblems(result, nPairs, nTranscripts, unit);
-      if (!problems.length) break;
-      if (attempt === 2) {
-        throw new StepError('output', `kallisto wrote a damaged output twice for sample ${name} (first run: ${firstProblems.join('; ')}; second run: ${problems.join('; ')}). ` +
-          'The page does not use it. A damaged abundance.tsv was seen in Firefox in the measurements (docs/browser/page-v1-measurements.md). Try again, or use another browser or the command-line tool.');
-      }
-      firstProblems = problems;
+    progress('quant', `Running kallisto quant on ${fmt(nPairs)} ${unit}${attempt === 2 ? ' (second run)' : ''}`);
+    const files = prepared.files;
+    prepared = null;
+    result = await kallistoQuant(args, files, signal);
+    const problems = outputProblems(result, nPairs, nTranscripts, unit);
+    if (!problems.length) break;
+    if (attempt === 2) {
+      throw new StepError('output', `kallisto wrote a damaged output twice for sample ${name} (first run: ${firstProblems.join('; ')}; second run: ${problems.join('; ')}). ` +
+        'The page does not use it. A damaged abundance.tsv was seen in Firefox in the measurements (docs/browser/page-v1-measurements.md). Try again, or use another browser or the command-line tool.');
     }
+    firstProblems = problems;
   }
   post({ type: 'quant-done', id, name, nPairs, wholeFile, previewN: pairs, readLength, limitSource: limitOverride ? 'override' : 'read length', args, reruns: firstProblems ? 1 : 0, warning,
     abundance: result.abundance, runInfo: result.info });
@@ -351,14 +290,14 @@ async function quantSample(message, signal) {
  * once with countRecords (nothing kept) to check the gzip and FASTQ format and to count the records: the mates must have the
  * same count, and kallisto must report that count as n_processed. A file that fails the check stops kallisto.
  */
-async function quantAllReads({ id, name, fragment, nTranscripts, mate1, mate2, readLength, warning, unit }, signal, progress) {
+async function quantAllReads({ id, name, fragment, strandedness, nTranscripts, mate1, mate2, readLength, warning, unit }, signal, progress) {
   await ready;
   const ext = (f) => (/\.gz$/i.test(f.name) ? '.fastq.gz' : '.fastq');
   const r1 = `r1${ext(mate1)}`;
   const r2 = mate2 ? `r2${ext(mate2)}` : null;
   const args = JSON.parse(kallisto_args(JSON.stringify({
     kind: 'quant', sample: { name, fastq1: [r1], fastq2: mate2 ? [r2] : [] },
-    index: 'transcripts.idx', out: 'kq', threads: 1, ...(mate2 ? {} : { fragment_len: fragment }),
+    index: 'transcripts.idx', out: 'kq', threads: 1, strandedness, ...(mate2 ? {} : { fragment_len: fragment }),
   })));
   const local = new AbortController();
   const stop = () => local.abort(signal.reason);

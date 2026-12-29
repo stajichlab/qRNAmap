@@ -9,8 +9,11 @@ export async function execute({ moduleUrl, waitForExit = false, args, files, dev
   let prepared = false;
   let finishExit;
   const exitEvent = new Promise(resolve => { finishExit = resolve; });
+  // A query on the module URL (the page's build stamp) also goes on the files the module loads (its .wasm file).
+  const { search } = new URL(moduleUrl);
   const module = await factory({
     noInitialRun: true,
+    ...(search ? { locateFile: name => new URL(name + search, moduleUrl).href } : {}),
     print: (...values) => stdout.writeText(values.join(' ') + '\n'),
     printErr: (...values) => stderr.writeText(values.join(' ') + '\n'),
     onExit: status => { exitCode = status; finishExit({ status }); },
@@ -27,20 +30,9 @@ export async function execute({ moduleUrl, waitForExit = false, args, files, dev
         FS.mkdirTree(file.path.slice(0, file.path.lastIndexOf('/')));
         FS.writeFile(file.path, file.data);
       }
-      let devMajor = 70;
       for (const dev of devices) {
         FS.mkdirTree(dev.path.slice(0, dev.path.lastIndexOf('/')));
-        if (dev.blob) { mountBlobFile(FS, dev.path, dev.blob); continue; }
-        const ring = new StreamRingConsumer(dev.sab);
-        const devNum = FS.makedev(devMajor++, 0);
-        FS.registerDevice(devNum, {
-          open(stream) { stream.seekable = false; },
-          close() {},
-          read(stream, buffer, offset, length, pos) {
-            return ring.read(buffer, offset, length);
-          }
-        });
-        FS.mkdev(dev.path, 0o666, devNum);
+        mountBlobFile(FS, dev.path, dev.blob);
       }
       prepared = true;
     }],
@@ -110,37 +102,6 @@ class ByteCollector {
     return result;
   }
 }
-
-class StreamRingConsumer {
-  constructor(sab) {
-    this.sab = sab;
-    this.capacity = sab.byteLength - 64;
-    this.header = new Int32Array(sab, 0, 16);
-    this.data = new Uint8Array(sab, 64, this.capacity);
-  }
-  read(dest, destOffset, maxLen) {
-    while (true) {
-      const status = Atomics.load(this.header, 0);
-      if (status === 2) throw new Error('Stream ring buffer was aborted');
-      const avail = Atomics.load(this.header, 1);
-      if (avail === 0) {
-        if (status === 1) return 0; // EOF
-        const waitVal = Atomics.load(this.header, 4);
-        Atomics.wait(this.header, 4, waitVal, 50);
-        continue;
-      }
-      const rPtr = Atomics.load(this.header, 3);
-      const toRead = Math.min(maxLen, avail, this.capacity - rPtr);
-      dest.set(this.data.subarray(rPtr, rPtr + toRead), destOffset);
-      Atomics.store(this.header, 3, (rPtr + toRead) % this.capacity);
-      Atomics.sub(this.header, 1, toRead);
-      Atomics.add(this.header, 5, 1);
-      Atomics.notify(this.header, 5);
-      return toRead;
-    }
-  }
-}
-
 
 /**
  * Make `path` a read-only regular file whose bytes are read from `blob` (a File or Blob) only when the tool reads them,
