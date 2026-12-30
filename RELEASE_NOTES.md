@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.2.0 (beta), 2026-12-21
+## v0.2.0 (beta), 2026-12-30
 
 The first tagged release. qRNAmap is still a beta: results, file formats and limits may change between versions.
 Check results you publish with DESeq2 in R.
@@ -25,6 +25,11 @@ Check results you publish with DESeq2 in R.
   descriptions, PCA and correlation heatmap, downloads of the count matrix and of the matching CLI commands.
   Sample sheet builder (`/sheet/`) and a public RNA-seq data page (`/sra/`: ENA/NCBI search, runs, BioSample columns,
   `samples.tsv` and a download script).
+- **Strandedness on the page**: a setting for unstranded, forward and reverse libraries, one for all samples. It applies
+  to kallisto in the browser and to native kallisto in the desktop app, and it is shown with the counts. The default is
+  unstranded. `qrnamap strand-check` finds the setting from your reads.
+- **Input checks on the page**: when all reads are counted in the browser, every FASTQ record is checked and a damaged
+  record is named in the error. The page also shows an error when the count matrix cannot be made.
 - **Differential expression on the page**: two methods, the quick screen (moderated t on log2 counts, the default; fast,
   less powerful, not DESeq2) and the DESeq2 method (a Rust port of DESeq2 1.50.2's defaults, in a worker).
 - **Command-line tool**: `sheet`, `fetch`, `quant` (kallisto or Salmon), `align` (HISAT2 + featureCounts), `matrix`,
@@ -36,6 +41,11 @@ Check results you publish with DESeq2 in R.
   (naming the R engine) where DESeq2 would use a local dispersion fit.
 - **Desktop app** (macOS, Linux): the page with native kallisto for full-depth counts from disk and DESeq2 in R on
   this computer.
+
+### If you used the web page before this release
+Until 2026-12-29, the page counted every library as unstranded. Reads of a stranded library could then also count for a
+gene on the other strand. Count stranded libraries again with the correct setting. Unstranded libraries are not affected,
+and the command-line tool is not affected: it already had `--strandedness`.
 
 ### Licence
 GPL-3.0-only. The web page and the binaries include a WebAssembly build of kallisto 0.52.0 (BSD-2-Clause, with Bifrost,
