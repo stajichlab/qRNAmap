@@ -6,8 +6,9 @@ The first tagged release. qRNAmap is still a beta: results, file formats and lim
 Check results you publish with DESeq2 in R.
 
 ### Downloads
-- **Command-line tool** `qrnamap`: `qrnamap-v0.2.0-x86_64-unknown-linux-gnu.tar.gz`, `…-aarch64-apple-darwin.tar.gz`
-  (Apple silicon) and `…-x86_64-apple-darwin.tar.gz` (Intel Mac). Each holds the binary, `LICENSE`, `README.md` and
+- **Command-line tool** `qrnamap`: `qrnamap-v0.2.0-x86_64-unknown-linux-musl.tar.gz` (Linux; a static binary, so it does
+  not depend on the glibc version of the system), `…-aarch64-apple-darwin.tar.gz` (Apple silicon) and
+  `…-x86_64-apple-darwin.tar.gz` (Intel Mac). Each holds the binary, `LICENSE`, `README.md` and
   `CITATION.cff`; the web page is built in (`qrnamap ui`). The tools it runs (kallisto, Salmon, HISAT2, featureCounts,
   R with DESeq2) come from the pixi environment in `pixi.toml` or your own install; `qrnamap de --engine rust` needs
   no R.
