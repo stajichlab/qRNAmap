@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.2.0 (beta), 2026-12-30
+## v0.2.0 (beta), 2026-12-31
 
 The first tagged release. qRNAmap is still a beta: results, file formats and limits may change between versions.
 Check results you publish with DESeq2 in R.
