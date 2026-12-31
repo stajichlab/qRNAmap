@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "NCBI RefSeq fungi assembly table (https://ftp.ncbi.nlm.nih.gov/genomes/refseq/fungi/assembly_summary.txt), GenBank table (https://ftp.ncbi.nlm.nih.gov/genomes/genbank/fungi/assembly_summary.txt) for GCA_000150145.1, GCA_051225625.1 and the annotated assemblies of Rhodotorula, and HEAD requests to the files",
- "generated": "2026-11-28",
+ "generated": "2026-12-03",
  "max_genome_size": 70000000,
  "genomes": [
   {
